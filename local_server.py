@@ -1,0 +1,290 @@
+#!/usr/bin/env python3
+import argparse
+import datetime
+import json
+import os
+import re
+import socket
+import ssl
+import statistics
+import time
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from urllib.error import URLError
+from urllib.request import Request, urlopen
+
+
+BINANCE_ENDPOINT = "https://p2p.binance.com/bapi/c2c/v2/friendly/c2c/adv/search"
+BCV_ENDPOINT = "https://ve.dolarapi.com/v1/dolares/oficial"
+BCV_WEB_URL = "https://www.bcv.org.ve/"
+
+
+def _post_json(url: str, payload: dict, timeout: float = 15.0) -> dict:
+  body = json.dumps(payload).encode("utf-8")
+  req = Request(
+    url=url,
+    data=body,
+    headers={
+      "Content-Type": "application/json",
+      "Accept": "application/json",
+      "User-Agent": "PulsoCambiario/1.0",
+    },
+    method="POST",
+  )
+  with urlopen(req, timeout=timeout) as response:
+    return json.loads(response.read().decode("utf-8"))
+
+
+def _get_json(url: str, timeout: float = 15.0) -> dict:
+  req = Request(
+    url=url,
+    headers={
+      "Accept": "application/json",
+      "User-Agent": "PulsoCambiario/1.0",
+      "Cache-Control": "no-cache",
+      "Pragma": "no-cache",
+    },
+    method="GET",
+  )
+  with urlopen(req, timeout=timeout) as response:
+    return json.loads(response.read().decode("utf-8"))
+
+
+def _get_text(url: str, timeout: float = 15.0) -> str:
+  req = Request(
+    url=url,
+    headers={
+      "Accept": "text/html,application/xhtml+xml",
+      "User-Agent": "PulsoCambiario/1.0",
+      "Cache-Control": "no-cache",
+      "Pragma": "no-cache",
+    },
+    method="GET",
+  )
+  try:
+    with urlopen(req, timeout=timeout) as response:
+      return response.read().decode("utf-8", errors="ignore")
+  except Exception:
+    # El certificado TLS de BCV puede fallar en algunos entornos Windows.
+    insecure_ctx = ssl._create_unverified_context()
+    with urlopen(req, timeout=timeout, context=insecure_ctx) as response:
+      return response.read().decode("utf-8", errors="ignore")
+
+
+def _safe_float(value):
+  try:
+    return float(value)
+  except (TypeError, ValueError):
+    return None
+
+
+def _parse_iso_to_ms(value):
+  if not isinstance(value, str) or not value.strip():
+    return None
+  try:
+    parsed = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return int(parsed.timestamp() * 1000)
+  except ValueError:
+    return None
+
+
+def _parse_es_decimal(value: str):
+  if not isinstance(value, str):
+    return None
+  clean = value.strip().replace("\xa0", " ").replace(" ", "")
+  if not clean:
+    return None
+  if "," in clean and "." in clean:
+    normalized = clean.replace(".", "").replace(",", ".")
+  elif "," in clean:
+    normalized = clean.replace(",", ".")
+  else:
+    normalized = clean
+  try:
+    return float(normalized)
+  except ValueError:
+    return None
+
+
+def _extract_bcv_from_html(html: str) -> dict:
+  usd_match = re.search(
+    r'<div id="dolar"[^>]*>.*?<strong>\s*([0-9.,]+)\s*</strong>',
+    html,
+    re.IGNORECASE | re.DOTALL,
+  )
+  if not usd_match:
+    raise ValueError("No se encontró bloque USD en BCV")
+
+  value = _parse_es_decimal(usd_match.group(1))
+  if value is None or value <= 0:
+    raise ValueError("USD BCV inválido")
+
+  date_match = re.search(
+    r'Fecha Valor:\s*<span[^>]*content="([^"]+)"[^>]*>(.*?)</span>',
+    html,
+    re.IGNORECASE | re.DOTALL,
+  )
+
+  source_ts = None
+  source_label = None
+  if date_match:
+    source_ts = _parse_iso_to_ms(date_match.group(1))
+    source_label = re.sub(r"\s+", " ", date_match.group(2)).strip()
+
+  return {
+    "value": round(value, 8),
+    "sourceTimestamp": source_ts,
+    "sourceLabel": source_label,
+    "source": "BCV Oficial (bcv.org.ve)",
+  }
+
+
+def _extract_bcv_fallback_api() -> dict:
+  raw = _get_json(BCV_ENDPOINT)
+  value = _safe_float(raw.get("promedio"))
+  if value is None or value <= 0:
+    raise ValueError("BCV devolvió una tasa inválida")
+
+  source_ts = _parse_iso_to_ms(raw.get("fechaActualizacion"))
+  return {
+    "value": round(value, 8),
+    "sourceTimestamp": source_ts,
+    "sourceLabel": None,
+    "source": "BCV Oficial (dolarapi fallback)",
+  }
+
+
+def fetch_bcv_official_rate() -> dict:
+  try:
+    html = _get_text(BCV_WEB_URL)
+    extracted = _extract_bcv_from_html(html)
+  except Exception:
+    extracted = _extract_bcv_fallback_api()
+
+  now_ts = int(time.time() * 1000)
+
+  return {
+    "value": extracted["value"],
+    "timestamp": now_ts,
+    "sourceTimestamp": extracted.get("sourceTimestamp"),
+    "sourceLabel": extracted.get("sourceLabel"),
+    "source": extracted.get("source"),
+  }
+
+
+def fetch_binance_ves_price() -> dict:
+  payload = {
+    "asset": "USDT",
+    "fiat": "VES",
+    "merchantCheck": False,
+    "page": 1,
+    "payTypes": [],
+    "publisherType": "merchant",
+    "rows": 20,
+    "tradeType": "BUY",
+  }
+  raw = _post_json(BINANCE_ENDPOINT, payload)
+  data = raw.get("data") or []
+  prices = []
+
+  for item in data:
+    adv = item.get("adv") or {}
+    advertiser = item.get("advertiser") or {}
+    price = _safe_float(adv.get("price"))
+    finish_rate = _safe_float(advertiser.get("monthFinishRate"))
+    if price is None or price <= 0:
+      continue
+    if finish_rate is not None and finish_rate < 0.85:
+      continue
+    prices.append(price)
+
+  if not prices:
+    raise ValueError("Binance no devolvió anuncios válidos")
+
+  prices.sort()
+  trim = int(len(prices) * 0.15)
+  core = prices[trim:len(prices) - trim] if len(prices) >= 7 else prices
+  value = statistics.mean(core)
+
+  return {
+    "value": round(value, 3),
+    "timestamp": int(time.time() * 1000),
+    "samples": len(prices),
+    "source": "Binance P2P API",
+    "tradeType": "BUY",
+  }
+
+
+def _guess_lan_ip() -> str:
+  sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+  try:
+    sock.connect(("8.8.8.8", 80))
+    return sock.getsockname()[0]
+  except Exception:
+    return "127.0.0.1"
+  finally:
+    sock.close()
+
+
+class LocalHandler(SimpleHTTPRequestHandler):
+  def __init__(self, *args, directory=None, **kwargs):
+    super().__init__(*args, directory=directory, **kwargs)
+
+  def _write_json(self, status: int, payload: dict):
+    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    self.send_response(status)
+    self.send_header("Content-Type", "application/json; charset=utf-8")
+    self.send_header("Cache-Control", "no-store")
+    self.send_header("Content-Length", str(len(body)))
+    self.end_headers()
+    self.wfile.write(body)
+
+  def do_GET(self):
+    if self.path.startswith("/api/bcv-rate"):
+      try:
+        result = fetch_bcv_official_rate()
+        self._write_json(200, result)
+      except (URLError, TimeoutError, ValueError) as exc:
+        self._write_json(502, {"error": str(exc)})
+      except Exception:
+        self._write_json(500, {"error": "Error interno consultando BCV"})
+      return
+
+    if self.path.startswith("/api/binance-p2p"):
+      try:
+        result = fetch_binance_ves_price()
+        self._write_json(200, result)
+      except (URLError, TimeoutError, ValueError) as exc:
+        self._write_json(502, {"error": str(exc)})
+      except Exception:
+        self._write_json(500, {"error": "Error interno consultando Binance API"})
+      return
+    super().do_GET()
+
+
+def main():
+  parser = argparse.ArgumentParser(description="Servidor local Pulso Cambiario")
+  parser.add_argument("--host", default="127.0.0.1")
+  parser.add_argument("--port", type=int, default=5510)
+  parser.add_argument("--directory", default=os.getcwd())
+  args = parser.parse_args()
+
+  handler = lambda *h_args, **h_kwargs: LocalHandler(*h_args, directory=args.directory, **h_kwargs)
+  server = ThreadingHTTPServer((args.host, args.port), handler)
+
+  if args.host == "0.0.0.0":
+    lan_ip = _guess_lan_ip()
+    print(f"Servidor local en http://127.0.0.1:{args.port}")
+    print(f"Servidor movil (misma Wi-Fi) en http://{lan_ip}:{args.port}")
+  else:
+    print(f"Servidor en http://{args.host}:{args.port}")
+  print("Ctrl + C para detener")
+  try:
+    server.serve_forever()
+  except KeyboardInterrupt:
+    print("\nDetenido.")
+  finally:
+    server.server_close()
+
+
+if __name__ == "__main__":
+  main()

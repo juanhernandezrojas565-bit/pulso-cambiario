@@ -1,0 +1,8 @@
+.vercel
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.exe
+Thumbs.db
+Desktop.ini
