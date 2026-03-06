@@ -45,7 +45,7 @@ const state = {
   },
   history: [],
   isLoading: false,
-  converter: { from: "USDT", amountText: "" },
+  converter: { from: "USDT", amountText: "100" },
   selectedPeriod: "24H",
   charts: { main: null, spread: null },
   chartPayload: { points: [] },
@@ -1019,6 +1019,7 @@ async function init() {
   bindEvents();
   state.history = readHistory();
   renderPresets();
+  ui.amountInput.value = state.converter.amountText;
   initCharts();
   renderCalculator();
   renderSpread();
