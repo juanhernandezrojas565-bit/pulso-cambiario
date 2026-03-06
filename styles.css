@@ -1319,6 +1319,19 @@ button {
     display: none;
   }
 
+  .snapshot-pane-binance,
+  .snapshot-pane-binance .snapshot-top,
+  .snapshot-pane-binance .snapshot-title-wrap,
+  .snapshot-pane-binance .snapshot-main {
+    text-align: left;
+    justify-content: flex-start;
+    justify-items: start;
+  }
+
+  .snapshot-pane-binance .sparkline {
+    margin-left: 0;
+  }
+
   .converter-input-shell {
     grid-template-columns: 1fr;
   }
@@ -1330,8 +1343,13 @@ button {
 
 @media (max-width: 760px) {
   .app-shell {
-    width: min(100% - 1rem, 100%);
+    width: min(100% - 0.9rem, 100%);
     margin-top: 0.5rem;
+  }
+
+  .dashboard,
+  .predictions-section {
+    gap: 0.9rem;
   }
 
   .topbar,
@@ -1340,52 +1358,590 @@ button {
   .spread-section,
   .history-section,
   .ai-card {
-    padding: 1rem;
+    padding: 0.95rem;
     border-radius: 24px;
   }
 
   .topbar,
   .card-header,
   .history-header,
-  .predictions-header,
   .ai-head {
     flex-direction: column;
     align-items: flex-start;
   }
 
+  .topbar {
+    gap: 0.85rem;
+  }
+
+  .brand-block {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .brand-mark {
+    width: 2.45rem;
+    height: 2.45rem;
+  }
+
+  .brand-title {
+    font-size: 0.94rem;
+  }
+
+  .brand-subtitle {
+    font-size: 0.76rem;
+  }
+
   .topbar-actions {
     width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    grid-template-areas:
+      "meta meta meta"
+      "live refresh theme";
     justify-content: flex-start;
+    gap: 0.55rem;
+  }
+
+  #lastGlobalUpdate {
+    grid-area: meta;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .online-chip {
+    grid-area: live;
+    min-height: 2.7rem;
+  }
+
+  #refreshBtn {
+    grid-area: refresh;
+  }
+
+  #themeToggle {
+    grid-area: theme;
+  }
+
+  .meta-pill,
+  .online-chip,
+  .icon-btn {
+    min-height: 2.7rem;
+  }
+
+  .meta-pill,
+  .online-chip {
+    padding-block: 0.42rem;
+    font-size: 0.74rem;
+  }
+
+  .icon-btn {
+    width: 2.7rem;
+    height: 2.7rem;
+  }
+
+  .market-overview,
+  .converter-card,
+  .spread-section,
+  .history-section {
+    gap: 0;
+  }
+
+  .overview-grid {
+    gap: 0.95rem;
+  }
+
+  .snapshot-pane {
+    gap: 0.62rem;
+  }
+
+  .snapshot-top {
+    gap: 0.65rem;
+    align-items: flex-start;
+  }
+
+  .snapshot-title-wrap {
+    gap: 0.42rem;
+  }
+
+  .snapshot-label {
+    font-size: 0.78rem;
+    letter-spacing: 0.12em;
+  }
+
+  .snapshot-chip {
+    padding: 0.22rem 0.52rem;
+    font-size: 0.64rem;
+  }
+
+  .snapshot-main {
+    gap: 0.18rem;
+  }
+
+  .snapshot-value {
+    font-size: clamp(1.75rem, 10vw, 2.45rem);
+    line-height: 1.02;
+  }
+
+  .snapshot-caption {
+    font-size: 0.84rem;
+  }
+
+  .rate-change {
+    font-size: 0.78rem;
+  }
+
+  .sparkline {
+    height: 3rem;
+    border-radius: 16px;
+  }
+
+  .snapshot-foot {
+    font-size: 0.68rem;
+    line-height: 1.35;
+  }
+
+  .card-header,
+  .history-header {
+    gap: 0.65rem;
+  }
+
+  .card-header h2,
+  .predictions-title h2,
+  .history-header h2 {
+    font-size: clamp(1.15rem, 8vw, 1.85rem);
+  }
+
+  .card-header p,
+  .predictions-title p,
+  .history-header p {
+    font-size: 0.82rem;
+  }
+
+  .converter-layout {
+    margin-top: 0.9rem;
+    gap: 0.75rem;
+  }
+
+  .field-label,
+  .section-kicker {
+    font-size: 0.72rem;
+  }
+
+  .converter-input-shell {
+    gap: 0.6rem;
+  }
+
+  .calc-input-row {
+    min-height: 3.45rem;
+    padding: 0 0.9rem;
+    border-radius: 22px;
+  }
+
+  .calc-prefix {
+    font-size: 1.2rem;
+  }
+
+  .calc-input {
+    font-size: clamp(1.55rem, 8vw, 1.9rem);
+  }
+
+  .unit-pill {
+    padding: 0.82rem 1rem;
+    font-size: 0.92rem;
   }
 
   .presets {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+  }
+
+  .preset-btn {
+    min-height: 3.05rem;
+    padding: 0.72rem 0.45rem;
+    font-size: 0.86rem;
+  }
+
+  .swap-btn {
+    width: 2.8rem;
+    height: 2.8rem;
+  }
+
+  .calc-results {
+    gap: 0.7rem;
+  }
+
+  .calc-result {
+    padding: 0.9rem 1rem;
+    border-radius: 22px;
+  }
+
+  .calc-result-head {
+    gap: 0.6rem;
+  }
+
+  .result-title {
+    font-size: 0.84rem;
+  }
+
+  .result-meta {
+    font-size: 0.76rem;
+  }
+
+  .inline-badge {
+    margin-left: 0.28rem;
+  }
+
+  .result-value {
+    font-size: clamp(1.65rem, 8.5vw, 2.1rem);
+    line-height: 1.04;
+  }
+
+  .diff-summary {
+    gap: 0.38rem;
+  }
+
+  .diff-line {
+    font-size: 0.82rem;
+  }
+
+  .diff-line strong {
+    font-size: 0.9rem;
+  }
+
+  .spread-highlight {
+    margin-top: 0.85rem;
+  }
+
+  .spread-amount {
+    font-size: clamp(1.85rem, 12vw, 2.7rem);
+    line-height: 1.02;
+  }
+
+  .spread-pct {
+    font-size: 0.96rem;
+  }
+
+  .spread-scale-wrap {
+    margin-top: 1rem;
+  }
+
+  .spread-anchor,
+  .spread-marker {
+    width: 0.8rem;
+    height: 0.8rem;
+  }
+
+  .spread-comparison {
+    margin-top: 1rem;
+    gap: 0.8rem;
+  }
+
+  .spread-mini {
+    padding: 0.85rem 0.95rem;
+    border-radius: 20px;
+  }
+
+  .spread-mini strong {
+    font-size: 1.08rem;
   }
 
   .period-selector {
-    justify-content: flex-start;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    justify-content: stretch;
+    gap: 0.55rem;
   }
 
-  .snapshot-value,
-  .spread-amount,
-  .result-value {
-    font-size: clamp(1.8rem, 8vw, 2.4rem);
+  .period-btn {
+    width: 100%;
+    padding: 0.7rem 0.35rem;
+    font-size: 0.74rem;
+  }
+
+  .period-btn[data-period="24H"] {
+    grid-column: span 2;
   }
 
   .chart-card {
-    height: 18rem;
+    margin-top: 0.95rem;
+    height: 15rem;
+    padding: 0.8rem;
     border-radius: 22px;
   }
 
   .chart-card-small {
-    height: 11rem;
+    height: 9.4rem;
+  }
+
+  .predictions-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 0.7rem;
+  }
+
+  .predictions-title {
+    min-width: 0;
+    gap: 0.65rem;
+  }
+
+  .predictions-icon {
+    width: 2.15rem;
+    height: 2.15rem;
+    border-radius: 15px;
+  }
+
+  .predictions-icon svg {
+    width: 0.95rem;
+    height: 0.95rem;
+  }
+
+  .forecast-card,
+  .tech-card {
+    border-radius: 24px;
+  }
+
+  .forecast-card {
+    padding: 1rem;
+    gap: 0.75rem;
+  }
+
+  .forecast-top {
+    gap: 0.7rem;
+  }
+
+  .forecast-top h4 {
+    font-size: 0.74rem;
+  }
+
+  .confidence-wrap {
+    width: 2.8rem;
+    height: 2.8rem;
+  }
+
+  .confidence-label {
+    font-size: 0.66rem;
+  }
+
+  .forecast-list {
+    gap: 0.72rem;
+  }
+
+  .forecast-item {
+    gap: 0.7rem;
+    padding-bottom: 0.7rem;
+  }
+
+  .forecast-item-head {
+    gap: 0.38rem;
+    font-size: 0.72rem;
+    flex-wrap: wrap;
+  }
+
+  .forecast-price {
+    margin-top: 0.42rem;
+    font-size: 1.02rem;
+  }
+
+  .direction-badge,
+  .trend-badge,
+  .reliability-badge {
+    padding: 0.24rem 0.56rem;
+    font-size: 0.62rem;
+  }
+
+  .tech-card {
+    padding: 1rem;
+    gap: 0.8rem;
+  }
+
+  .tech-head {
+    gap: 0.75rem;
+  }
+
+  .tech-asset {
+    gap: 0.62rem;
+  }
+
+  .tech-icon {
+    width: 2.1rem;
+    height: 2.1rem;
+    border-radius: 14px;
+  }
+
+  .tech-asset h3 {
+    font-size: 0.98rem;
+  }
+
+  .tech-asset p {
+    font-size: 0.78rem;
+  }
+
+  .metric-row {
+    font-size: 0.82rem;
+  }
+
+  .metric-row strong {
+    font-size: 0.84rem;
   }
 
   .level-grid {
-    grid-template-columns: 1fr;
+    gap: 0.7rem;
+  }
+
+  .level-box {
+    padding: 0.82rem;
+    border-radius: 18px;
+  }
+
+  .level-box p {
+    font-size: 0.68rem;
+  }
+
+  .level-box strong {
+    font-size: 0.96rem;
   }
 
   .ai-summary {
+    gap: 0.65rem;
+    font-size: 0.87rem;
+  }
+
+  .ai-title {
+    gap: 0.65rem;
+  }
+
+  .brain-wrap {
+    width: 2.35rem;
+    height: 2.35rem;
+    border-radius: 16px;
+  }
+
+  .brain-wrap svg {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  .ai-title h3 {
+    font-size: 1.08rem;
+  }
+
+  .ai-title p,
+  .ai-stats span,
+  .ai-disclaimer {
+    font-size: 0.78rem;
+  }
+
+  .ai-stats {
+    gap: 0.8rem;
+    padding-top: 0.8rem;
+  }
+
+  .ai-stats strong {
     font-size: 0.9rem;
+  }
+
+  .footer {
+    gap: 0.65rem;
+    font-size: 0.75rem;
+  }
+}
+
+@media (max-width: 420px) {
+  .app-shell {
+    width: min(100% - 0.7rem, 100%);
+    margin-top: 0.35rem;
+  }
+
+  .topbar,
+  .market-overview,
+  .converter-card,
+  .spread-section,
+  .history-section,
+  .ai-card {
+    padding: 0.85rem;
+    border-radius: 22px;
+  }
+
+  .topbar-actions {
+    gap: 0.5rem;
+  }
+
+  .meta-pill,
+  .online-chip,
+  .icon-btn {
+    min-height: 2.55rem;
+  }
+
+  .icon-btn {
+    width: 2.55rem;
+    height: 2.55rem;
+  }
+
+  .snapshot-value {
+    font-size: clamp(1.58rem, 9.8vw, 2.2rem);
+  }
+
+  .calc-input-row {
+    min-height: 3.2rem;
+    padding: 0 0.78rem;
+  }
+
+  .calc-input {
+    font-size: clamp(1.38rem, 8vw, 1.72rem);
+  }
+
+  .unit-pill {
+    padding: 0.72rem 0.9rem;
+    font-size: 0.88rem;
+  }
+
+  .preset-btn,
+  .period-btn {
+    font-size: 0.8rem;
+  }
+
+  .result-value {
+    font-size: clamp(1.48rem, 8vw, 1.9rem);
+  }
+
+  .spread-amount {
+    font-size: clamp(1.7rem, 11vw, 2.35rem);
+  }
+
+  .chart-card {
+    height: 13.5rem;
+  }
+
+  .chart-card-small {
+    height: 8.4rem;
+  }
+
+  .predictions-header {
+    grid-template-columns: 1fr;
+  }
+
+  #refreshPredictBtn {
+    justify-self: start;
+  }
+
+  .confidence-wrap {
+    width: 2.55rem;
+    height: 2.55rem;
+  }
+
+  .forecast-card,
+  .tech-card {
+    border-radius: 22px;
+  }
+
+  .forecast-card,
+  .tech-card,
+  .spread-mini,
+  .calc-result,
+  .level-box {
+    padding-inline: 0.9rem;
   }
 }
