@@ -45,7 +45,7 @@ const state = {
   },
   history: [],
   isLoading: false,
-  converter: { from: "USD", amountText: "" },
+  converter: { from: "USDT", amountText: "" },
   selectedPeriod: "24H",
   charts: { main: null, spread: null },
   chartPayload: { points: [] },
@@ -125,7 +125,7 @@ const ui = {
 
 function parseLocaleNumber(value) {
   if (typeof value !== "string") return Number.NaN;
-  const clean = value.trim().replace(/\s+/g, "");
+  const clean = value.trim().replace(/\s+/g, "").replace(/[^\d,.-]/g, "");
   if (!clean) return Number.NaN;
 
   const commaCount = (clean.match(/,/g) || []).length;
@@ -151,8 +151,14 @@ function formatBs(value) {
 }
 
 function formatUsd(value) {
-  if (!Number.isFinite(value)) return "-- USD";
-  return `${numberFormatter.format(value)} USD`;
+  if (!Number.isFinite(value)) return "-- USDT";
+  return `${numberFormatter.format(value)} USDT`;
+}
+
+function getConverterAmount() {
+  const fromState = parseLocaleNumber(state.converter.amountText);
+  if (Number.isFinite(fromState)) return fromState;
+  return parseLocaleNumber(ui.amountInput?.value || "");
 }
 
 function clamp(num, min, max) {
@@ -453,8 +459,8 @@ function renderSpread() {
 }
 
 function renderPresets() {
-  const presets = state.converter.from === "USD" ? [10, 50, 100, 500, 1000] : [1000, 5000, 10000, 50000, 100000];
-  const prefix = state.converter.from === "USD" ? "$" : "Bs";
+  const presets = state.converter.from === "USDT" ? [10, 50, 100, 500, 1000] : [1000, 5000, 10000, 50000, 100000];
+  const prefix = state.converter.from === "USDT" ? "$" : "Bs";
   ui.presetButtons.innerHTML = presets
     .map((value) => `<button class="preset-btn" type="button" data-value="${value}">${prefix} ${integerFormatter.format(value)}</button>`)
     .join("");
@@ -470,12 +476,12 @@ function renderPresets() {
 }
 
 function renderCalculator() {
-  const fromUsd = state.converter.from === "USD";
-  ui.conversionDirection.textContent = `Dirección: ${fromUsd ? "USD -> VES" : "VES -> USD"}`;
-  ui.amountPrefix.textContent = fromUsd ? "$" : "Bs";
-  if (ui.amountUnit) ui.amountUnit.textContent = fromUsd ? "USD" : "VES";
+  const fromUsdt = state.converter.from === "USDT";
+  ui.conversionDirection.textContent = `Dirección: ${fromUsdt ? "USDT -> VES" : "VES -> USDT"}`;
+  ui.amountPrefix.textContent = fromUsdt ? "$" : "Bs";
+  if (ui.amountUnit) ui.amountUnit.textContent = fromUsdt ? "USDT" : "VES";
 
-  const amount = parseLocaleNumber(ui.amountInput.value);
+  const amount = getConverterAmount();
   Array.from(ui.presetButtons.querySelectorAll(".preset-btn")).forEach((btn) => {
     const presetValue = Number.parseFloat(btn.dataset.value || "0");
     btn.classList.toggle("active", Number.isFinite(amount) && amount === presetValue);
@@ -491,14 +497,14 @@ function renderCalculator() {
     return;
   }
 
-  const bcvResult = fromUsd ? amount * bcv : amount / bcv;
-  const binanceResult = fromUsd ? amount * binance : amount / binance;
-  ui.bcvResult.textContent = fromUsd ? formatBs(bcvResult) : formatUsd(bcvResult);
-  ui.binanceResult.textContent = fromUsd ? formatBs(binanceResult) : formatUsd(binanceResult);
+  const bcvResult = fromUsdt ? amount * bcv : amount / bcv;
+  const binanceResult = fromUsdt ? amount * binance : amount / binance;
+  ui.bcvResult.textContent = fromUsdt ? formatBs(bcvResult) : formatUsd(bcvResult);
+  ui.binanceResult.textContent = fromUsdt ? formatBs(binanceResult) : formatUsd(binanceResult);
 
   const diff = binanceResult - bcvResult;
   const diffPct = bcvResult !== 0 ? (diff / bcvResult) * 100 : 0;
-  ui.calcDiffAmount.textContent = `${diff >= 0 ? "+" : ""}${numberFormatter.format(diff)} ${fromUsd ? "Bs" : "USD"}`;
+  ui.calcDiffAmount.textContent = `${diff >= 0 ? "+" : ""}${numberFormatter.format(diff)} ${fromUsdt ? "Bs" : "USDT"}`;
   ui.calcDiffPct.textContent = `${diffPct >= 0 ? "+" : ""}${numberFormatter.format(diffPct)}%`;
   ui.calcDiffFill.style.width = `${clamp(Math.abs(diffPct) * 2.5, 0, 100)}%`;
   ui.calcDiffFill.style.background = diff >= 0
@@ -952,7 +958,7 @@ function bindEvents() {
   });
 
   ui.swapBtn.addEventListener("click", () => {
-    state.converter.from = state.converter.from === "USD" ? "VES" : "USD";
+    state.converter.from = state.converter.from === "USDT" ? "VES" : "USDT";
     renderPresets();
     renderCalculator();
   });
