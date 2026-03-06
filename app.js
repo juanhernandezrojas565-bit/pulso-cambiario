@@ -31,6 +31,12 @@ const shortTimeFormatter = new Intl.DateTimeFormat("es-VE", {
   minute: "2-digit",
 });
 
+const compactTimeFormatter = new Intl.DateTimeFormat("es-VE", {
+  weekday: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
 const state = {
   theme: "dark",
   rates: {
@@ -67,6 +73,7 @@ const ui = {
   conversionDirection: document.getElementById("conversionDirection"),
   amountInput: document.getElementById("amountInput"),
   amountPrefix: document.getElementById("amountPrefix"),
+  amountUnit: document.getElementById("amountUnit"),
   swapBtn: document.getElementById("swapBtn"),
   presetButtons: document.getElementById("presetButtons"),
   bcvResult: document.getElementById("bcvResult"),
@@ -133,9 +140,9 @@ function parseLocaleNumber(value) {
   return Number.parseFloat(clean);
 }
 
-function formatRate(value) {
-  if (!Number.isFinite(value)) return "-- Bs/USD";
-  return `${numberFormatter.format(value)} Bs/USD`;
+function formatRate(value, quote = "USD") {
+  if (!Number.isFinite(value)) return `-- Bs/${quote}`;
+  return `${numberFormatter.format(value)} Bs/${quote}`;
 }
 
 function formatBs(value) {
@@ -169,8 +176,7 @@ function initTheme() {
     setTheme(stored);
     return;
   }
-  const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-  setTheme(prefersDark ? "dark" : "light");
+  setTheme("light");
 }
 
 function setLoading(loading) {
@@ -190,7 +196,7 @@ function showStatus(message) {
 }
 
 function updateLastGlobalTimestamp(ts = Date.now()) {
-  ui.lastGlobalUpdate.textContent = `Última sincronización: ${timeFormatter.format(new Date(ts))}`;
+  ui.lastGlobalUpdate.textContent = compactTimeFormatter.format(new Date(ts));
 }
 
 function updateSidebarActiveLink() {
@@ -378,7 +384,7 @@ function buildSparkline(values, width = 240, height = 70, pad = 4) {
 
 function renderRateCards() {
   ui.bcvRate.textContent = formatRate(state.rates.bcv.value);
-  ui.binanceRate.textContent = formatRate(state.rates.binance.value);
+  ui.binanceRate.textContent = formatRate(state.rates.binance.value, "USDT");
   updateChangeNode(ui.bcvChange, state.rates.bcv.changeAbs, state.rates.bcv.changePct);
   updateChangeNode(ui.binanceChange, state.rates.binance.changeAbs, state.rates.binance.changePct);
 
@@ -411,7 +417,7 @@ function renderSpread() {
   const bcv = state.rates.bcv.value;
   const binance = state.rates.binance.value;
   ui.spreadBcvRate.textContent = formatRate(bcv);
-  ui.spreadBinanceRate.textContent = formatRate(binance);
+  ui.spreadBinanceRate.textContent = formatRate(binance, "USDT");
 
   if (!Number.isFinite(bcv) || !Number.isFinite(binance) || bcv === 0) {
     ui.spreadAmount.textContent = "--";
@@ -467,8 +473,13 @@ function renderCalculator() {
   const fromUsd = state.converter.from === "USD";
   ui.conversionDirection.textContent = `Dirección: ${fromUsd ? "USD -> VES" : "VES -> USD"}`;
   ui.amountPrefix.textContent = fromUsd ? "$" : "Bs";
+  if (ui.amountUnit) ui.amountUnit.textContent = fromUsd ? "USD" : "VES";
 
   const amount = parseLocaleNumber(ui.amountInput.value);
+  Array.from(ui.presetButtons.querySelectorAll(".preset-btn")).forEach((btn) => {
+    const presetValue = Number.parseFloat(btn.dataset.value || "0");
+    btn.classList.toggle("active", Number.isFinite(amount) && amount === presetValue);
+  });
   const bcv = state.rates.bcv.value;
   const binance = state.rates.binance.value;
   if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(bcv) || !Number.isFinite(binance) || bcv <= 0 || binance <= 0) {
@@ -765,8 +776,9 @@ function renderTechnicalCard(prefix, stats, current) {
 
   const supportValue = Math.min(stats.min, current);
   const resistanceValue = Math.max(stats.max, current);
-  support.textContent = formatRate(supportValue);
-  resistance.textContent = formatRate(resistanceValue);
+  const quote = prefix === "binance" ? "USDT" : "USD";
+  support.textContent = formatRate(supportValue, quote);
+  resistance.textContent = formatRate(resistanceValue, quote);
 }
 
 function buildConfidenceRing(confidence) {
@@ -827,7 +839,7 @@ function renderForecasts(bcvSeries, binanceSeries) {
             <div class="forecast-item">
               <div>
                 <div class="forecast-item-head"><span>Binance</span><span class="direction-badge ${binanceDirection}">${directionLabel(binanceDirection)}</span></div>
-                <strong class="forecast-price mono">${formatRate(binanceTarget)}</strong>
+                <strong class="forecast-price mono">${formatRate(binanceTarget, "USDT")}</strong>
               </div>
               <span class="mono">${binanceDeltaPct >= 0 ? "+" : ""}${numberFormatter.format(binanceDeltaPct)}%</span>
             </div>
