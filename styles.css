@@ -1745,6 +1745,14 @@ button {
     font-size: 0.78rem;
   }
 
+  #predicciones > .section-kicker:not(.section-kicker-tight) {
+    display: none;
+  }
+
+  #predicciones > .section-kicker-tight {
+    display: block;
+  }
+
   .forecast-card,
   .tech-card {
     border-radius: 24px;
