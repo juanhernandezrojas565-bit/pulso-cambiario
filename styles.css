@@ -433,32 +433,7 @@ button {
 }
 
 .predictions-header {
-  position: relative;
-  overflow: hidden;
-  padding: 1.15rem 1.2rem;
-  border-radius: 26px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  box-shadow: var(--shadow-soft);
   min-height: 5.1rem;
-}
-
-.predictions-header::before {
-  content: "";
-  position: absolute;
-  inset: 1px;
-  border-radius: inherit;
-  border: 1px solid var(--highlight);
-  pointer-events: none;
-}
-
-.predictions-header::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(180deg, var(--sheen), rgba(255, 255, 255, 0) 28%);
-  pointer-events: none;
 }
 
 .card-header h2,
@@ -859,6 +834,12 @@ button {
   gap: 1rem;
 }
 
+.predictions-panel {
+  display: grid;
+  gap: 1rem;
+  padding: 1.15rem 1.2rem;
+}
+
 .section-kicker {
   color: var(--text-soft);
   font-size: 0.82rem;
@@ -868,6 +849,8 @@ button {
 
 .section-kicker-tight {
   margin-top: 0.35rem;
+  color: var(--text-main);
+  opacity: 0.72;
 }
 
 .predictions-title {
@@ -1721,13 +1704,17 @@ button {
     height: 9.4rem;
   }
 
+  .predictions-panel {
+    gap: 0.8rem;
+    padding: 1rem;
+    border-radius: 22px;
+  }
+
   .predictions-header {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: start;
     gap: 0.7rem;
-    padding: 1rem;
-    border-radius: 22px;
     min-height: auto;
   }
 
@@ -1756,10 +1743,6 @@ button {
   .predictions-copy p {
     margin-top: 0.2rem;
     font-size: 0.78rem;
-  }
-
-  #predicciones > .section-kicker {
-    display: none;
   }
 
   .forecast-card,
@@ -1990,11 +1973,15 @@ button {
     height: 8.4rem;
   }
 
+  .predictions-panel {
+    gap: 0.72rem;
+    padding: 0.9rem 0.88rem;
+    border-radius: 20px;
+  }
+
   .predictions-header {
     grid-template-columns: 1fr;
     gap: 0.52rem;
-    padding: 0.92rem 0.88rem;
-    border-radius: 20px;
   }
 
   #refreshPredictBtn {
