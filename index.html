@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20260306-5" />
+  <link rel="stylesheet" href="styles.css?v=20260306-6" />
 </head>
 <body>
   <div class="app-shell">
@@ -242,7 +242,8 @@
       </section>
 
       <section id="predicciones" class="predictions-section">
-        <p class="section-kicker">PREDICCIONES</p>
+        <p class="section-kicker">MÓDULOS SECUNDARIOS</p>
+        <p class="section-support-copy">Escenarios, indicadores y síntesis descriptiva basados en el histórico disponible. Funcionan como contexto complementario, no como referencia primaria.</p>
 
         <div class="predictions-panel panel-liquid">
           <div class="predictions-header">
@@ -253,12 +254,12 @@
                 </svg>
               </div>
               <div class="predictions-copy">
-                <h2>Predicciones Algorítmicas IA</h2>
+                <h2>Escenarios estimados</h2>
                 <p id="predictionTimestamp" class="mono">Actualizado: --</p>
               </div>
             </div>
 
-            <button id="refreshPredictBtn" class="icon-btn icon-btn-soft" type="button" aria-label="Refrescar análisis">
+            <button id="refreshPredictBtn" class="icon-btn icon-btn-soft" type="button" aria-label="Actualizar escenarios estimados">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M20 5v6h-6l2.2-2.2a6 6 0 1 0 1.6 5.7h2.1A8 8 0 1 1 18 7.3L20 5z"></path>
               </svg>
@@ -268,7 +269,7 @@
           <div id="forecastGrid" class="forecast-grid"></div>
         </div>
 
-        <p class="section-kicker section-kicker-tight">ANÁLISIS TÉCNICO</p>
+        <p class="section-kicker section-kicker-tight">INDICADORES TÉCNICOS</p>
 
         <div class="tech-grid">
           <article class="tech-card tech-card-bcv" data-asset="bcv">
@@ -373,8 +374,8 @@
                 </svg>
               </div>
               <div>
-                <h3>Análisis de IA</h3>
-                <p>Resumen ejecutivo</p>
+                <h3>Resumen automático del mercado</h3>
+                <p>Lectura informativa basada en historial</p>
               </div>
             </div>
             <span id="reliabilityBadge" class="reliability-badge">Confiabilidad: --</span>
@@ -395,7 +396,7 @@
             </div>
           </div>
 
-          <p class="ai-disclaimer">Aviso legal: este panel ofrece análisis informativo y estimaciones estadísticas. No constituye asesoría financiera ni recomendación de inversión.</p>
+          <p class="ai-disclaimer">Aviso legal: este panel describe escenarios e indicadores informativos a partir del histórico disponible. No constituye pronóstico exacto, asesoría financiera ni recomendación de compra o venta.</p>
         </article>
       </section>
     </main>
@@ -411,7 +412,7 @@
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
   </script>
   <script defer src="/_vercel/insights/script.js"></script>
-  <script src="app.js?v=20260306-5"></script>
+  <script src="app.js?v=20260306-6"></script>
 </body>
 </html>
 

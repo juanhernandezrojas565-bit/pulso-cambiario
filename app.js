@@ -813,7 +813,7 @@ function renderForecasts(bcvSeries, binanceSeries) {
   const bcvCurrent = state.rates.bcv.value;
   const binanceCurrent = state.rates.binance.value;
   if (!Number.isFinite(bcvCurrent) || !Number.isFinite(binanceCurrent)) {
-    ui.forecastGrid.innerHTML = "<p class='mono'>Sin datos suficientes para predicción.</p>";
+    ui.forecastGrid.innerHTML = "<p class='mono'>Sin datos suficientes para estimar escenarios.</p>";
     return;
   }
 
@@ -886,7 +886,7 @@ function renderAiCard(bcvStats, binanceStats) {
     `La tendencia técnica se mantiene ${bcvDirection} en BCV y ${binanceDirection} en Binance.`,
     `Spread vigente de ${numberFormatter.format(spreadPct)}% entre referencia oficial y mercado P2P.`,
     `Volatilidad estimada: BCV ${numberFormatter.format(bcvStats.volatilityPct)}% | Binance ${numberFormatter.format(binanceStats.volatilityPct)}%.`,
-    "Contexto utilizable para seguimiento táctico, no para ejecución automática sin gestión de riesgo.",
+    "Úsalo como lectura descriptiva del mercado; no implica una proyección exacta ni una instrucción de compra o venta.",
   ];
 
   ui.aiSummaryList.innerHTML = bullets.map((text) => `<li>${text}</li>`).join("");
@@ -899,7 +899,7 @@ function runPredictions() {
   const bcvSeries = periodData.map((point) => ({ t: point.t, value: point.bcv }));
   const binanceSeries = periodData.map((point) => ({ t: point.t, value: point.binance }));
   if (bcvSeries.length < 3 || binanceSeries.length < 3) {
-    ui.forecastGrid.innerHTML = "<p class='mono'>Recolectando historial para generar predicciones más robustas...</p>";
+    ui.forecastGrid.innerHTML = "<p class='mono'>Recolectando historial para estimar escenarios de forma informativa...</p>";
     return;
   }
 
