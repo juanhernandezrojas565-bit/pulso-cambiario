@@ -783,17 +783,18 @@ button {
 
 .history-header {
   align-items: flex-start;
+  gap: 0.75rem;
 }
 
 .period-selector {
   display: flex;
-  gap: 0.45rem;
+  gap: 0.4rem;
   flex-wrap: wrap;
   justify-content: flex-end;
 }
 
 .period-btn {
-  padding: 0.62rem 0.85rem;
+  padding: 0.58rem 0.8rem;
   background: var(--surface-soft);
   cursor: pointer;
   color: var(--text-soft);
@@ -811,17 +812,17 @@ button {
 .chart-card {
   position: relative;
   overflow: hidden;
-  margin-top: 0.95rem;
-  height: 19rem;
+  margin-top: 0.78rem;
+  height: 17.2rem;
   border-radius: 24px;
   border: 1px solid var(--border);
   background: var(--surface-strong);
-  padding: 0.85rem;
+  padding: 0.78rem;
   box-shadow: var(--shadow-soft);
 }
 
 .chart-card-small {
-  height: 10.8rem;
+  height: 9.4rem;
 }
 
 .chart-card canvas {
@@ -831,13 +832,33 @@ button {
 
 .predictions-section {
   display: grid;
-  gap: 1rem;
+  gap: 0.85rem;
+}
+
+.secondary-section-header {
+  display: grid;
+  gap: 0.26rem;
+}
+
+.secondary-section-header h2 {
+  margin: 0;
+  font-size: clamp(1.35rem, 2vw, 1.7rem);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+.secondary-section-header p {
+  margin: 0;
+  max-width: 42rem;
+  color: var(--text-soft);
+  font-size: 0.88rem;
+  line-height: 1.45;
 }
 
 .predictions-panel {
   display: grid;
-  gap: 0.85rem;
-  padding: 1rem 1.05rem;
+  gap: 0.78rem;
+  padding: 0.94rem 1rem;
 }
 
 .section-kicker {
@@ -899,10 +920,41 @@ button {
   background: transparent;
 }
 
-.forecast-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.85rem;
+.forecast-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.42rem;
+}
+
+.forecast-switch-btn {
+  min-width: 4rem;
+  padding: 0.54rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--text-soft);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.forecast-switch-btn.active {
+  color: #ffffff;
+  background: var(--bcv);
+  border-color: rgba(33, 134, 243, 0.3);
+}
+
+.forecast-stage {
+  min-height: 0;
+}
+
+.forecast-empty {
+  padding: 0.95rem 1rem;
+  border-radius: 22px;
+  border: 1px solid var(--border);
+  background: var(--surface);
 }
 
 .forecast-card,
@@ -921,6 +973,11 @@ button {
   gap: 0.8rem;
 }
 
+.forecast-card-single {
+  padding: 0.92rem 0.98rem;
+  gap: 0.72rem;
+}
+
 .forecast-top {
   display: flex;
   justify-content: space-between;
@@ -933,6 +990,13 @@ button {
   font-size: 0.82rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
+}
+
+.forecast-meta {
+  margin-top: 0.22rem;
+  color: var(--text-soft);
+  font-size: 0.8rem;
+  line-height: 1.35;
 }
 
 .confidence-wrap {
@@ -1230,13 +1294,14 @@ button {
 
 .ai-card {
   display: grid;
-  gap: 0.85rem;
+  gap: 0.72rem;
+  padding: 0.95rem 1rem;
 }
 
 .ai-head {
   display: flex;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.85rem;
   align-items: flex-start;
 }
 
@@ -1263,21 +1328,22 @@ button {
 }
 
 .ai-title h3 {
-  font-size: 1.2rem;
+  font-size: 1.08rem;
   font-weight: 700;
 }
 
 .ai-title p {
   color: var(--text-soft);
-  font-size: 0.82rem;
+  font-size: 0.78rem;
 }
 
 .ai-summary {
   margin: 0;
   padding-left: 1.2rem;
   display: grid;
-  gap: 0.65rem;
-  font-size: 0.88rem;
+  gap: 0.46rem;
+  font-size: 0.84rem;
+  line-height: 1.48;
 }
 
 .ai-summary li::marker {
@@ -1286,9 +1352,9 @@ button {
 
 .ai-stats {
   display: flex;
-  gap: 0.9rem;
+  gap: 0.72rem;
   flex-wrap: wrap;
-  padding-top: 0.78rem;
+  padding-top: 0.62rem;
   border-top: 1px solid var(--border);
 }
 
@@ -1300,7 +1366,7 @@ button {
 .ai-stats span,
 .ai-disclaimer {
   color: var(--text-soft);
-  font-size: 0.78rem;
+  font-size: 0.74rem;
 }
 
 .ai-stats strong {
@@ -1578,10 +1644,17 @@ button {
     font-size: 0.68rem;
   }
 
-  .section-support-copy {
-    margin: 0.22rem 0 0.68rem;
-    font-size: 0.76rem;
-    line-height: 1.4;
+  .secondary-section-header {
+    gap: 0.18rem;
+  }
+
+  .secondary-section-header h2 {
+    font-size: clamp(1.18rem, 7vw, 1.5rem);
+  }
+
+  .secondary-section-header p {
+    font-size: 0.78rem;
+    line-height: 1.38;
   }
 
   .converter-input-shell {
@@ -1722,13 +1795,13 @@ button {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     justify-content: stretch;
-    gap: 0.55rem;
+    gap: 0.45rem;
   }
 
   .period-btn {
     width: 100%;
-    padding: 0.7rem 0.35rem;
-    font-size: 0.74rem;
+    padding: 0.62rem 0.3rem;
+    font-size: 0.72rem;
   }
 
   .period-btn[data-period="24H"] {
@@ -1736,19 +1809,19 @@ button {
   }
 
   .chart-card {
-    margin-top: 0.95rem;
-    height: 14.4rem;
-    padding: 0.8rem;
+    margin-top: 0.72rem;
+    height: 13.2rem;
+    padding: 0.72rem;
     border-radius: 22px;
   }
 
   .chart-card-small {
-    height: 8.9rem;
+    height: 7.6rem;
   }
 
   .predictions-panel {
-    gap: 0.72rem;
-    padding: 0.92rem;
+    gap: 0.68rem;
+    padding: 0.86rem;
     border-radius: 22px;
   }
 
@@ -1787,12 +1860,15 @@ button {
     font-size: 0.78rem;
   }
 
-  #predicciones > .section-kicker:not(.section-kicker-tight) {
-    display: none;
+  .forecast-switcher {
+    gap: 0.38rem;
   }
 
-  #predicciones > .section-kicker-tight {
-    display: block;
+  .forecast-switch-btn {
+    min-width: 0;
+    flex: 1 1 calc(50% - 0.2rem);
+    padding: 0.52rem 0.62rem;
+    font-size: 0.72rem;
   }
 
   .forecast-card,
@@ -1800,9 +1876,10 @@ button {
     border-radius: 24px;
   }
 
-  .forecast-card {
-    padding: 0.9rem;
-    gap: 0.68rem;
+  .forecast-card,
+  .forecast-card-single {
+    padding: 0.82rem;
+    gap: 0.62rem;
   }
 
   .forecast-top {
@@ -1811,6 +1888,11 @@ button {
 
   .forecast-top h4 {
     font-size: 0.74rem;
+  }
+
+  .forecast-meta {
+    font-size: 0.72rem;
+    line-height: 1.32;
   }
 
   .confidence-wrap {
@@ -1839,7 +1921,7 @@ button {
 
   .forecast-price {
     margin-top: 0.42rem;
-    font-size: 1.02rem;
+    font-size: 0.96rem;
   }
 
   .direction-badge,
@@ -1902,8 +1984,8 @@ button {
   }
 
   .ai-summary {
-    gap: 0.55rem;
-    font-size: 0.84rem;
+    gap: 0.42rem;
+    font-size: 0.8rem;
   }
 
   .ai-title {
@@ -1932,8 +2014,8 @@ button {
   }
 
   .ai-stats {
-    gap: 0.72rem;
-    padding-top: 0.7rem;
+    gap: 0.58rem;
+    padding-top: 0.56rem;
   }
 
   .ai-stats strong {
@@ -2016,16 +2098,16 @@ button {
   }
 
   .chart-card {
-    height: 13.5rem;
+    height: 12.4rem;
   }
 
   .chart-card-small {
-    height: 8.4rem;
+    height: 7.2rem;
   }
 
   .predictions-panel {
-    gap: 0.72rem;
-    padding: 0.9rem 0.88rem;
+    gap: 0.64rem;
+    padding: 0.82rem 0.82rem;
     border-radius: 20px;
   }
 
@@ -2039,11 +2121,28 @@ button {
   }
 
   .predictions-copy h2 {
-    font-size: 1.08rem;
+    font-size: 1rem;
   }
 
   .predictions-copy p {
-    font-size: 0.74rem;
+    font-size: 0.72rem;
+  }
+
+  .secondary-section-header h2 {
+    font-size: 1.08rem;
+  }
+
+  .secondary-section-header p {
+    font-size: 0.72rem;
+  }
+
+  .forecast-switcher {
+    gap: 0.34rem;
+  }
+
+  .forecast-switch-btn {
+    padding: 0.48rem 0.56rem;
+    font-size: 0.68rem;
   }
 
   .confidence-wrap {
@@ -2052,15 +2151,35 @@ button {
   }
 
   .forecast-card,
+  .forecast-card-single,
   .tech-card {
     border-radius: 22px;
   }
 
   .forecast-card,
+  .forecast-card-single,
   .tech-card,
   .spread-mini,
   .calc-result,
   .level-box {
     padding-inline: 0.9rem;
+  }
+
+  .forecast-meta {
+    font-size: 0.7rem;
+  }
+
+  .forecast-price {
+    font-size: 0.9rem;
+  }
+
+  .ai-summary {
+    gap: 0.38rem;
+    font-size: 0.78rem;
+  }
+
+  .ai-stats {
+    gap: 0.5rem;
+    padding-top: 0.5rem;
   }
 }

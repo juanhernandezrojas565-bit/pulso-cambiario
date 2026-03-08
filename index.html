@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20260308-1" />
+  <link rel="stylesheet" href="styles.css?v=20260308-2" />
 </head>
 <body>
   <div class="app-shell">
@@ -242,8 +242,10 @@
       </section>
 
       <section id="predicciones" class="predictions-section">
-        <p class="section-kicker">MÓDULOS SECUNDARIOS</p>
-        <p class="section-support-copy">Escenarios, indicadores y síntesis descriptiva basados en el histórico disponible. Funcionan como contexto complementario, no como referencia primaria.</p>
+        <div class="secondary-section-header">
+          <h2>Análisis complementario</h2>
+          <p>Lecturas adicionales basadas en el histórico reciente.</p>
+        </div>
 
         <div class="predictions-panel panel-liquid">
           <div class="predictions-header">
@@ -266,7 +268,14 @@
             </button>
           </div>
 
-          <div id="forecastGrid" class="forecast-grid"></div>
+          <div class="forecast-switcher" role="tablist" aria-label="Horizontes de escenarios estimados">
+            <button class="forecast-switch-btn active" data-forecast-horizon="1H" type="button" role="tab" aria-selected="true">1H</button>
+            <button class="forecast-switch-btn" data-forecast-horizon="6H" type="button" role="tab" aria-selected="false">6H</button>
+            <button class="forecast-switch-btn" data-forecast-horizon="12H" type="button" role="tab" aria-selected="false">12H</button>
+            <button class="forecast-switch-btn" data-forecast-horizon="24H" type="button" role="tab" aria-selected="false">24H</button>
+          </div>
+
+          <div id="forecastGrid" class="forecast-stage"></div>
         </div>
 
         <p class="section-kicker section-kicker-tight">INDICADORES TÉCNICOS</p>
@@ -412,7 +421,7 @@
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
   </script>
   <script defer src="/_vercel/insights/script.js"></script>
-  <script src="app.js?v=20260306-6"></script>
+  <script src="app.js?v=20260308-2"></script>
 </body>
 </html>
 

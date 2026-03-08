@@ -47,6 +47,7 @@ const state = {
   isLoading: false,
   converter: { from: "USDT", amountText: "100" },
   selectedPeriod: "24H",
+  forecast: { selectedHorizon: "1H", scenarios: [] },
   charts: { main: null, spread: null },
   chartPayload: { points: [] },
 };
@@ -97,6 +98,7 @@ const ui = {
   refreshPredictBtn: document.getElementById("refreshPredictBtn"),
   predictionTimestamp: document.getElementById("predictionTimestamp"),
   forecastGrid: document.getElementById("forecastGrid"),
+  forecastButtons: Array.from(document.querySelectorAll("[data-forecast-horizon]")),
 
   bcvTrendBadge: document.getElementById("bcvTrendBadge"),
   bcvMomentumValue: document.getElementById("bcvMomentumValue"),
@@ -802,58 +804,96 @@ function buildConfidenceRing(confidence) {
   `;
 }
 
+function syncForecastButtons() {
+  ui.forecastButtons.forEach((button) => {
+    const isActive = button.dataset.forecastHorizon === state.forecast.selectedHorizon;
+    button.classList.toggle("active", isActive);
+    button.setAttribute("aria-selected", isActive ? "true" : "false");
+  });
+}
+
+function renderForecastStage(message = "") {
+  if (message) {
+    ui.forecastGrid.innerHTML = `<p class="mono forecast-empty">${message}</p>`;
+    syncForecastButtons();
+    return;
+  }
+
+  const scenario = state.forecast.scenarios.find((item) => item.label === state.forecast.selectedHorizon);
+  if (!scenario) {
+    ui.forecastGrid.innerHTML = "<p class='mono forecast-empty'>Sin datos suficientes para estimar escenarios.</p>";
+    syncForecastButtons();
+    return;
+  }
+
+  ui.forecastGrid.innerHTML = `
+    <article class="forecast-card forecast-card-single">
+      <div class="forecast-top">
+        <div>
+          <h4>${scenario.label}</h4>
+          <p class="forecast-meta">Lectura estimada para el horizonte seleccionado.</p>
+        </div>
+        ${buildConfidenceRing(scenario.confidence)}
+      </div>
+      <div class="forecast-list">
+        <div class="forecast-item">
+          <div>
+            <div class="forecast-item-head"><span>BCV</span><span class="direction-badge ${scenario.bcvDirection}">${directionLabel(scenario.bcvDirection)}</span></div>
+            <strong class="forecast-price mono">${formatRate(scenario.bcvTarget)}</strong>
+          </div>
+          <span class="mono">${scenario.bcvDeltaPct >= 0 ? "+" : ""}${numberFormatter.format(scenario.bcvDeltaPct)}%</span>
+        </div>
+        <div class="forecast-item">
+          <div>
+            <div class="forecast-item-head"><span>Binance</span><span class="direction-badge ${scenario.binanceDirection}">${directionLabel(scenario.binanceDirection)}</span></div>
+            <strong class="forecast-price mono">${formatRate(scenario.binanceTarget, "USDT")}</strong>
+          </div>
+          <span class="mono">${scenario.binanceDeltaPct >= 0 ? "+" : ""}${numberFormatter.format(scenario.binanceDeltaPct)}%</span>
+        </div>
+      </div>
+    </article>
+  `;
+  syncForecastButtons();
+}
+
 function renderForecasts(bcvSeries, binanceSeries) {
   const horizons = [
-    { label: "1h", hours: 1 },
-    { label: "6h", hours: 6 },
-    { label: "12h", hours: 12 },
-    { label: "24h", hours: 24 },
+    { label: "1H", hours: 1 },
+    { label: "6H", hours: 6 },
+    { label: "12H", hours: 12 },
+    { label: "24H", hours: 24 },
   ];
 
   const bcvCurrent = state.rates.bcv.value;
   const binanceCurrent = state.rates.binance.value;
   if (!Number.isFinite(bcvCurrent) || !Number.isFinite(binanceCurrent)) {
-    ui.forecastGrid.innerHTML = "<p class='mono'>Sin datos suficientes para estimar escenarios.</p>";
+    state.forecast.scenarios = [];
+    renderForecastStage("Sin datos suficientes para estimar escenarios.");
     return;
   }
 
   const bcvStats = computeStats(bcvSeries);
   const binanceStats = computeStats(binanceSeries);
-  ui.forecastGrid.innerHTML = horizons
-    .map((horizon) => {
-      const bcvTarget = forecastPrice(bcvCurrent, bcvStats, horizon.hours);
-      const binanceTarget = forecastPrice(binanceCurrent, binanceStats, horizon.hours);
-      const bcvDeltaPct = ((bcvTarget - bcvCurrent) / bcvCurrent) * 100;
-      const binanceDeltaPct = ((binanceTarget - binanceCurrent) / binanceCurrent) * 100;
-      const bcvDirection = classifyDirection(bcvDeltaPct);
-      const binanceDirection = classifyDirection(binanceDeltaPct);
-      const confidence = Math.round((confidenceScore(bcvStats, bcvSeries.length) + confidenceScore(binanceStats, binanceSeries.length)) / 2);
-      return `
-        <article class="forecast-card">
-          <div class="forecast-top">
-            <h4>${horizon.label.toUpperCase()}</h4>
-            ${buildConfidenceRing(confidence)}
-          </div>
-          <div class="forecast-list">
-            <div class="forecast-item">
-              <div>
-                <div class="forecast-item-head"><span>BCV</span><span class="direction-badge ${bcvDirection}">${directionLabel(bcvDirection)}</span></div>
-                <strong class="forecast-price mono">${formatRate(bcvTarget)}</strong>
-              </div>
-              <span class="mono">${bcvDeltaPct >= 0 ? "+" : ""}${numberFormatter.format(bcvDeltaPct)}%</span>
-            </div>
-            <div class="forecast-item">
-              <div>
-                <div class="forecast-item-head"><span>Binance</span><span class="direction-badge ${binanceDirection}">${directionLabel(binanceDirection)}</span></div>
-                <strong class="forecast-price mono">${formatRate(binanceTarget, "USDT")}</strong>
-              </div>
-              <span class="mono">${binanceDeltaPct >= 0 ? "+" : ""}${numberFormatter.format(binanceDeltaPct)}%</span>
-            </div>
-          </div>
-        </article>
-      `;
-    })
-    .join("");
+  state.forecast.scenarios = horizons.map((horizon) => {
+    const bcvTarget = forecastPrice(bcvCurrent, bcvStats, horizon.hours);
+    const binanceTarget = forecastPrice(binanceCurrent, binanceStats, horizon.hours);
+    const bcvDeltaPct = ((bcvTarget - bcvCurrent) / bcvCurrent) * 100;
+    const binanceDeltaPct = ((binanceTarget - binanceCurrent) / binanceCurrent) * 100;
+    const bcvDirection = classifyDirection(bcvDeltaPct);
+    const binanceDirection = classifyDirection(binanceDeltaPct);
+    const confidence = Math.round((confidenceScore(bcvStats, bcvSeries.length) + confidenceScore(binanceStats, binanceSeries.length)) / 2);
+    return {
+      label: horizon.label,
+      confidence,
+      bcvTarget,
+      binanceTarget,
+      bcvDeltaPct,
+      binanceDeltaPct,
+      bcvDirection,
+      binanceDirection,
+    };
+  });
+  renderForecastStage();
 }
 function renderAiCard(bcvStats, binanceStats) {
   const avgConfidence = Math.round((confidenceScore(bcvStats, state.history.length) + confidenceScore(binanceStats, state.history.length)) / 2);
@@ -899,7 +939,8 @@ function runPredictions() {
   const bcvSeries = periodData.map((point) => ({ t: point.t, value: point.bcv }));
   const binanceSeries = periodData.map((point) => ({ t: point.t, value: point.binance }));
   if (bcvSeries.length < 3 || binanceSeries.length < 3) {
-    ui.forecastGrid.innerHTML = "<p class='mono'>Recolectando historial para estimar escenarios de forma informativa...</p>";
+    state.forecast.scenarios = [];
+    renderForecastStage("Recolectando historial para estimar escenarios de forma informativa...");
     return;
   }
 
@@ -971,6 +1012,13 @@ function bindEvents() {
   ui.periodButtons.forEach((button) => {
     button.addEventListener("click", () => {
       setPeriod(button.dataset.period || "24H");
+    });
+  });
+
+  ui.forecastButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      state.forecast.selectedHorizon = button.dataset.forecastHorizon || "1H";
+      renderForecastStage();
     });
   });
 
