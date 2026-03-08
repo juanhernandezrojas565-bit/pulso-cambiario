@@ -1,6 +1,11 @@
 "use strict";
 
 const BINANCE_ENDPOINT = "https://p2p.binance.com/bapi/c2c/v2/friendly/c2c/adv/search";
+const BINANCE_CACHE_TTL_MS = 5000;
+const BINANCE_MAX_STALE_MS = 30000;
+
+let cachedBinance = null;
+let inflightBinance = null;
 
 function safeNumber(value) {
   const num = Number.parseFloat(value);
@@ -33,7 +38,7 @@ async function fetchBinanceP2P() {
       "User-Agent": "PulsoCambiario/1.0",
     },
     body: JSON.stringify(payload),
-  });
+  }, 7000);
 
   if (!response.ok) {
     throw new Error(`Binance no disponible (${response.status})`);
@@ -55,7 +60,7 @@ async function fetchBinanceP2P() {
   }
 
   if (!prices.length) {
-    throw new Error("Binance no devolvió anuncios válidos");
+    throw new Error("Binance no devolvio anuncios validos");
   }
 
   prices.sort((a, b) => a - b);
@@ -72,15 +77,51 @@ async function fetchBinanceP2P() {
   };
 }
 
+function hasFreshCache() {
+  return cachedBinance && Date.now() - cachedBinance.cachedAt <= BINANCE_CACHE_TTL_MS;
+}
+
+function hasUsableStaleCache() {
+  return cachedBinance && Date.now() - cachedBinance.cachedAt <= BINANCE_MAX_STALE_MS;
+}
+
+async function refreshBinanceCache() {
+  if (inflightBinance) return inflightBinance;
+
+  inflightBinance = fetchBinanceP2P()
+    .then((data) => {
+      cachedBinance = {
+        ...data,
+        cachedAt: Date.now(),
+      };
+      return cachedBinance;
+    })
+    .finally(() => {
+      inflightBinance = null;
+    });
+
+  return inflightBinance;
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
-    return res.status(405).json({ error: "Método no permitido" });
+    return res.status(405).json({ error: "Metodo no permitido" });
   }
 
-  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Cache-Control", "public, max-age=0, s-maxage=5, stale-while-revalidate=30");
+
+  if (hasFreshCache()) {
+    return res.status(200).json(cachedBinance);
+  }
+
+  if (hasUsableStaleCache()) {
+    void refreshBinanceCache().catch(() => {});
+    return res.status(200).json(cachedBinance);
+  }
+
   try {
-    const data = await fetchBinanceP2P();
+    const data = await refreshBinanceCache();
     return res.status(200).json(data);
   } catch (error) {
     return res.status(502).json({ error: error instanceof Error ? error.message : "Error Binance" });

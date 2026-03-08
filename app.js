@@ -3,6 +3,7 @@ const UPDATE_INTERVAL_MS = 5000;
 const MAX_HISTORY_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const HISTORY_KEY = "pulso_cambiario_history_v1";
 const THEME_KEY = "pulso_cambiario_theme";
+const RATE_SNAPSHOT_KEY = "pulso_cambiario_rates_v1";
 
 const PERIOD_TO_MS = {
   "1H": 1 * 60 * 60 * 1000,
@@ -50,6 +51,7 @@ const state = {
   forecast: { selectedHorizon: "1H", scenarios: [] },
   charts: { main: null, spread: null },
   chartPayload: { points: [] },
+  deferredModulesQueued: false,
 };
 
 const ui = {
@@ -206,6 +208,13 @@ function updateLastGlobalTimestamp(ts = Date.now()) {
   ui.lastGlobalUpdate.textContent = compactTimeFormatter.format(new Date(ts));
 }
 
+function getLatestRateTimestamp() {
+  return Math.max(
+    Number.isFinite(state.rates.bcv.timestamp) ? state.rates.bcv.timestamp : 0,
+    Number.isFinite(state.rates.binance.timestamp) ? state.rates.binance.timestamp : 0,
+  ) || Date.now();
+}
+
 function updateSidebarActiveLink() {
   if (!ui.navLinks.length) return;
 
@@ -253,6 +262,53 @@ function writeHistory() {
   localStorage.setItem(HISTORY_KEY, JSON.stringify(state.history));
 }
 
+function readRateSnapshot() {
+  try {
+    const raw = localStorage.getItem(RATE_SNAPSHOT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeRateSnapshot() {
+  try {
+    localStorage.setItem(RATE_SNAPSHOT_KEY, JSON.stringify({
+      savedAt: Date.now(),
+      rates: state.rates,
+    }));
+  } catch {
+    // Ignore localStorage write errors.
+  }
+}
+
+function hydrateRatesFromSnapshot() {
+  const snapshot = readRateSnapshot();
+  const rates = snapshot?.rates;
+  if (!rates || typeof rates !== "object") return false;
+
+  let hydrated = false;
+  ["bcv", "binance"].forEach((key) => {
+    const source = rates[key];
+    if (!source || !Number.isFinite(source.value)) return;
+    state.rates[key] = {
+      ...state.rates[key],
+      value: Number(source.value),
+      timestamp: Number.isFinite(source.timestamp) ? Number(source.timestamp) : snapshot.savedAt || Date.now(),
+      sourceTimestamp: Number.isFinite(source.sourceTimestamp) ? Number(source.sourceTimestamp) : null,
+      sourceLabel: typeof source.sourceLabel === "string" ? source.sourceLabel : null,
+      changeAbs: Number.isFinite(source.changeAbs) ? Number(source.changeAbs) : null,
+      changePct: Number.isFinite(source.changePct) ? Number(source.changePct) : null,
+    };
+    hydrated = true;
+  });
+
+  return hydrated;
+}
+
 function pushHistoryPoint(point) {
   if (!Number.isFinite(point.bcv) || !Number.isFinite(point.binance)) return;
   const last = state.history[state.history.length - 1];
@@ -274,7 +330,7 @@ function getPreviousValue(key) {
   return null;
 }
 async function fetchBcvRate() {
-  const response = await fetch("/api/bcv-rate", { cache: "no-store" });
+  const response = await fetch("/api/bcv-rate");
   if (!response.ok) throw new Error(`BCV API no disponible (${response.status})`);
   const data = await response.json();
   const value = Number.parseFloat(data?.value);
@@ -292,7 +348,7 @@ async function fetchBcvRate() {
 }
 
 async function fetchBinanceRate() {
-  const response = await fetch("/api/binance-p2p", { cache: "no-store" });
+  const response = await fetch("/api/binance-p2p");
   if (!response.ok) {
     throw new Error(`Binance API no disponible (${response.status})`);
   }
@@ -418,6 +474,42 @@ function renderRateCards() {
   ui.bcvSparkFill.setAttribute("d", bcvSpark.fill);
   ui.binanceSparkLine.setAttribute("points", binanceSpark.line);
   ui.binanceSparkFill.setAttribute("d", binanceSpark.fill);
+}
+
+function renderPrimaryModules() {
+  renderRateCards();
+  renderCalculator();
+  renderSpread();
+  updateLastGlobalTimestamp(getLatestRateTimestamp());
+}
+
+function ensureChartsInitialized() {
+  if (state.charts.main && state.charts.spread) return;
+  createMainChart();
+  createSpreadChart();
+}
+
+function renderDeferredModules() {
+  ensureChartsInitialized();
+  renderCharts();
+  runPredictions();
+}
+
+function scheduleDeferredModules() {
+  if (state.deferredModulesQueued) return;
+  state.deferredModulesQueued = true;
+
+  const run = () => {
+    state.deferredModulesQueued = false;
+    renderDeferredModules();
+  };
+
+  if (typeof window.requestIdleCallback === "function") {
+    window.requestIdleCallback(run, { timeout: 900 });
+    return;
+  }
+
+  window.setTimeout(run, 120);
 }
 
 function renderSpread() {
@@ -685,6 +777,11 @@ function updateChartsTheme() {
 }
 
 function renderCharts() {
+  if (!state.charts.main || !state.charts.spread) {
+    scheduleDeferredModules();
+    return;
+  }
+
   const periodHistory = downsample(getHistoryForPeriod(state.selectedPeriod), 220);
   state.chartPayload.points = periodHistory;
   ui.recordCounter.textContent = `Registros disponibles: ${state.history.length}`;
@@ -937,31 +1034,50 @@ async function updateData({ manual = false } = {}) {
   if (state.isLoading) return;
   setLoading(true);
   if (manual) showStatus("Actualizando fuentes de mercado...");
-
-  const [bcvResult, binanceResult] = await Promise.allSettled([fetchBcvRate(), fetchBinanceRate()]);
   const errors = [];
+  let completed = 0;
 
-  if (bcvResult.status === "fulfilled") applyRateValue("bcv", bcvResult.value);
-  else errors.push(bcvResult.reason?.message || "BCV sin respuesta");
+  const handleSuccess = (key, result) => {
+    applyRateValue(key, result);
+    renderPrimaryModules();
+    writeRateSnapshot();
+  };
 
-  if (binanceResult.status === "fulfilled") applyRateValue("binance", binanceResult.value);
-  else errors.push(binanceResult.reason?.message || "Binance sin respuesta");
+  const finalize = () => {
+    completed += 1;
+    if (completed < 2) return;
 
-  if (Number.isFinite(state.rates.bcv.value) && Number.isFinite(state.rates.binance.value)) {
-    pushHistoryPoint({ t: Date.now(), bcv: state.rates.bcv.value, binance: state.rates.binance.value });
-  }
+    if (Number.isFinite(state.rates.bcv.value) && Number.isFinite(state.rates.binance.value)) {
+      pushHistoryPoint({ t: Date.now(), bcv: state.rates.bcv.value, binance: state.rates.binance.value });
+      writeRateSnapshot();
+    }
 
-  renderRateCards();
-  renderCalculator();
-  renderSpread();
-  renderCharts();
-  runPredictions();
-  updateLastGlobalTimestamp();
+    bootstrapHistoryFromCurrent();
+    scheduleDeferredModules();
 
-  if (errors.length) showStatus(`Actualización parcial: ${errors.join(" | ")}`);
-  else showStatus("");
+    if (errors.length) showStatus(`Actualización parcial: ${errors.join(" | ")}`);
+    else showStatus("");
 
-  setLoading(false);
+    setLoading(false);
+  };
+
+  fetchBcvRate()
+    .then((result) => {
+      handleSuccess("bcv", result);
+    })
+    .catch((error) => {
+      errors.push(error?.message || "BCV sin respuesta");
+    })
+    .finally(finalize);
+
+  fetchBinanceRate()
+    .then((result) => {
+      handleSuccess("binance", result);
+    })
+    .catch((error) => {
+      errors.push(error?.message || "Binance sin respuesta");
+    })
+    .finally(finalize);
 }
 
 function setPeriod(period) {
@@ -1031,26 +1147,22 @@ function bootstrapHistoryFromCurrent() {
 }
 
 function initCharts() {
-  createMainChart();
-  createSpreadChart();
+  ensureChartsInitialized();
 }
 
 async function init() {
   initTheme();
   bindEvents();
   state.history = readHistory();
+  hydrateRatesFromSnapshot();
   renderPresets();
   ui.amountInput.value = state.converter.amountText;
-  initCharts();
-  renderCalculator();
-  renderSpread();
-  renderRateCards();
-  renderCharts();
-
-  await updateData();
+  renderPrimaryModules();
   bootstrapHistoryFromCurrent();
-  renderCharts();
   updateSidebarActiveLink();
+  scheduleDeferredModules();
+
+  void updateData();
 
   window.setInterval(() => {
     void updateData();
