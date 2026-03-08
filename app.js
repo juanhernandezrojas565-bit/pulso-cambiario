@@ -4,6 +4,10 @@ const MAX_HISTORY_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const HISTORY_KEY = "pulso_cambiario_history_v1";
 const THEME_KEY = "pulso_cambiario_theme";
 const RATE_SNAPSHOT_KEY = "pulso_cambiario_rates_v1";
+const SNAPSHOT_MAX_AGE_MS = {
+  bcv: 24 * 60 * 60 * 1000,
+  binance: 15 * 60 * 1000,
+};
 
 const PERIOD_TO_MS = {
   "1H": 1 * 60 * 60 * 1000,
@@ -294,10 +298,13 @@ function hydrateRatesFromSnapshot() {
   ["bcv", "binance"].forEach((key) => {
     const source = rates[key];
     if (!source || !Number.isFinite(source.value)) return;
+    const sourceTimestamp = Number.isFinite(source.timestamp) ? Number(source.timestamp) : snapshot.savedAt || 0;
+    const maxAge = SNAPSHOT_MAX_AGE_MS[key] || 0;
+    if (!sourceTimestamp || (maxAge > 0 && Date.now() - sourceTimestamp > maxAge)) return;
     state.rates[key] = {
       ...state.rates[key],
       value: Number(source.value),
-      timestamp: Number.isFinite(source.timestamp) ? Number(source.timestamp) : snapshot.savedAt || Date.now(),
+      timestamp: sourceTimestamp,
       sourceTimestamp: Number.isFinite(source.sourceTimestamp) ? Number(source.sourceTimestamp) : null,
       sourceLabel: typeof source.sourceLabel === "string" ? source.sourceLabel : null,
       changeAbs: Number.isFinite(source.changeAbs) ? Number(source.changeAbs) : null,
@@ -1154,10 +1161,13 @@ async function init() {
   initTheme();
   bindEvents();
   state.history = readHistory();
-  hydrateRatesFromSnapshot();
+  const hydratedFromSnapshot = hydrateRatesFromSnapshot();
   renderPresets();
   ui.amountInput.value = state.converter.amountText;
   renderPrimaryModules();
+  if (hydratedFromSnapshot) {
+    showStatus("Mostrando el último valor guardado mientras se actualizan las fuentes.");
+  }
   bootstrapHistoryFromCurrent();
   updateSidebarActiveLink();
   scheduleDeferredModules();
