@@ -810,23 +810,17 @@ function renderForecastMiniGrid(message = "") {
   }
 
   ui.forecastMiniGrid.innerHTML = state.forecast.scenarios.map((scenario) => {
+    const averageDeltaPct = (scenario.bcvDeltaPct + scenario.binanceDeltaPct) / 2;
+    const summaryDirection = classifyDirection(averageDeltaPct);
     return `
       <article class="forecast-mini-card">
         <div class="forecast-mini-top">
           <strong>${scenario.label}</strong>
           <span class="forecast-mini-score mono">CONF. ${scenario.confidence}%</span>
         </div>
-        <div class="forecast-mini-list">
-          <div class="forecast-mini-line">
-            <span class="forecast-mini-asset forecast-mini-asset-bcv">BCV</span>
-            <span class="direction-badge ${scenario.bcvDirection}">${directionLabel(scenario.bcvDirection)}</span>
-            <span class="forecast-mini-delta mono">${scenario.bcvDeltaPct >= 0 ? "+" : ""}${numberFormatter.format(scenario.bcvDeltaPct)}%</span>
-          </div>
-          <div class="forecast-mini-line">
-            <span class="forecast-mini-asset forecast-mini-asset-binance">BINANCE</span>
-            <span class="direction-badge ${scenario.binanceDirection}">${directionLabel(scenario.binanceDirection)}</span>
-            <span class="forecast-mini-delta mono">${scenario.binanceDeltaPct >= 0 ? "+" : ""}${numberFormatter.format(scenario.binanceDeltaPct)}%</span>
-          </div>
+        <div class="forecast-mini-body">
+          <span class="direction-badge ${summaryDirection}">${directionLabel(summaryDirection)}</span>
+          <span class="forecast-mini-delta mono">${averageDeltaPct >= 0 ? "+" : ""}${numberFormatter.format(averageDeltaPct)}%</span>
         </div>
       </article>
     `;

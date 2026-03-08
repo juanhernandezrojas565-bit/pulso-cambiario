@@ -893,48 +893,33 @@ button {
   border-radius: 18px;
   border: 1px solid var(--border);
   background: var(--surface-soft);
-  padding: 0.78rem 0.82rem;
+  padding: 0.82rem 0.88rem;
   display: grid;
-  gap: 0.58rem;
+  gap: 0.72rem;
   text-align: left;
   box-shadow: var(--shadow-soft);
 }
 
 .forecast-mini-top,
-.forecast-mini-line {
+.forecast-mini-body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.55rem;
+  gap: 0.65rem;
 }
 
 .forecast-mini-top strong {
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   letter-spacing: 0.12em;
 }
 
 .forecast-mini-score,
 .forecast-mini-delta {
-  font-size: 0.76rem;
+  font-size: 0.78rem;
 }
 
-.forecast-mini-list {
-  display: grid;
-  gap: 0.42rem;
-}
-
-.forecast-mini-asset {
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-}
-
-.forecast-mini-asset-bcv {
-  color: var(--bcv);
-}
-
-.forecast-mini-asset-binance {
-  color: var(--binance);
+.forecast-mini-body .direction-badge {
+  max-width: max-content;
 }
 
 .forecast-empty {
@@ -1833,8 +1818,8 @@ button {
   }
 
   .forecast-mini-card {
-    padding: 0.7rem 0.72rem;
-    gap: 0.5rem;
+    padding: 0.74rem 0.76rem;
+    gap: 0.62rem;
     border-radius: 18px;
   }
 
@@ -1842,10 +1827,6 @@ button {
   .forecast-mini-score,
   .forecast-mini-delta {
     font-size: 0.72rem;
-  }
-
-  .forecast-mini-asset {
-    font-size: 0.68rem;
   }
 
   .forecast-card,
@@ -2110,17 +2091,13 @@ button {
   }
 
   .forecast-mini-card {
-    padding: 0.64rem 0.66rem;
+    padding: 0.68rem 0.7rem;
   }
 
   .forecast-mini-top strong,
   .forecast-mini-score,
   .forecast-mini-delta {
     font-size: 0.68rem;
-  }
-
-  .forecast-mini-asset {
-    font-size: 0.64rem;
   }
 
   .confidence-wrap {
