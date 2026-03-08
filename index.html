@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20260308-2" />
+  <link rel="stylesheet" href="styles.css?v=20260308-3" />
 </head>
 <body>
   <div class="app-shell">
@@ -242,23 +242,11 @@
       </section>
 
       <section id="predicciones" class="predictions-section">
-        <div class="secondary-section-header">
-          <h2>Análisis complementario</h2>
-          <p>Lecturas adicionales basadas en el histórico reciente.</p>
-        </div>
-
         <div class="predictions-panel panel-liquid">
           <div class="predictions-header">
-            <div class="predictions-title">
-              <div class="predictions-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24">
-                  <path d="M12 3 13.9 8.1 19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM5 18l.9 2.1L8 21l-2.1.9L5 24l-.9-2.1L2 21l2.1-.9z" fill="currentColor"></path>
-                </svg>
-              </div>
-              <div class="predictions-copy">
-                <h2>Escenarios estimados</h2>
-                <p id="predictionTimestamp" class="mono">Actualizado: --</p>
-              </div>
+            <div class="predictions-copy">
+              <h2>Escenarios estimados</h2>
+              <p id="predictionTimestamp" class="mono">Actualizado: --</p>
             </div>
 
             <button id="refreshPredictBtn" class="icon-btn icon-btn-soft" type="button" aria-label="Actualizar escenarios estimados">
@@ -268,12 +256,7 @@
             </button>
           </div>
 
-          <div class="forecast-switcher" role="tablist" aria-label="Horizontes de escenarios estimados">
-            <button class="forecast-switch-btn active" data-forecast-horizon="1H" type="button" role="tab" aria-selected="true">1H</button>
-            <button class="forecast-switch-btn" data-forecast-horizon="6H" type="button" role="tab" aria-selected="false">6H</button>
-            <button class="forecast-switch-btn" data-forecast-horizon="12H" type="button" role="tab" aria-selected="false">12H</button>
-            <button class="forecast-switch-btn" data-forecast-horizon="24H" type="button" role="tab" aria-selected="false">24H</button>
-          </div>
+          <div id="forecastMiniGrid" class="forecast-mini-grid" role="tablist" aria-label="Horizontes de escenarios estimados"></div>
 
           <div id="forecastGrid" class="forecast-stage"></div>
         </div>
@@ -421,7 +404,7 @@
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
   </script>
   <script defer src="/_vercel/insights/script.js"></script>
-  <script src="app.js?v=20260308-2"></script>
+  <script src="app.js?v=20260308-3"></script>
 </body>
 </html>
 

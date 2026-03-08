@@ -97,8 +97,8 @@ const ui = {
 
   refreshPredictBtn: document.getElementById("refreshPredictBtn"),
   predictionTimestamp: document.getElementById("predictionTimestamp"),
+  forecastMiniGrid: document.getElementById("forecastMiniGrid"),
   forecastGrid: document.getElementById("forecastGrid"),
-  forecastButtons: Array.from(document.querySelectorAll("[data-forecast-horizon]")),
 
   bcvTrendBadge: document.getElementById("bcvTrendBadge"),
   bcvMomentumValue: document.getElementById("bcvMomentumValue"),
@@ -804,25 +804,48 @@ function buildConfidenceRing(confidence) {
   `;
 }
 
-function syncForecastButtons() {
-  ui.forecastButtons.forEach((button) => {
-    const isActive = button.dataset.forecastHorizon === state.forecast.selectedHorizon;
-    button.classList.toggle("active", isActive);
-    button.setAttribute("aria-selected", isActive ? "true" : "false");
-  });
+function renderForecastMiniGrid() {
+  if (!state.forecast.scenarios.length) {
+    ui.forecastMiniGrid.innerHTML = "";
+    return;
+  }
+
+  ui.forecastMiniGrid.innerHTML = state.forecast.scenarios.map((scenario) => {
+    const isActive = scenario.label === state.forecast.selectedHorizon;
+    const averageDeltaPct = (scenario.bcvDeltaPct + scenario.binanceDeltaPct) / 2;
+    const summaryDirection = classifyDirection(averageDeltaPct);
+    return `
+      <button
+        class="forecast-mini-card${isActive ? " active" : ""}"
+        data-forecast-horizon="${scenario.label}"
+        type="button"
+        role="tab"
+        aria-selected="${isActive ? "true" : "false"}"
+      >
+        <div class="forecast-mini-top">
+          <strong>${scenario.label}</strong>
+          <span class="forecast-mini-score mono">${scenario.confidence}%</span>
+        </div>
+        <div class="forecast-mini-body">
+          <span class="direction-badge ${summaryDirection}">${directionLabel(summaryDirection)}</span>
+          <span class="forecast-mini-delta mono">${averageDeltaPct >= 0 ? "+" : ""}${numberFormatter.format(averageDeltaPct)}%</span>
+        </div>
+      </button>
+    `;
+  }).join("");
 }
 
 function renderForecastStage(message = "") {
   if (message) {
     ui.forecastGrid.innerHTML = `<p class="mono forecast-empty">${message}</p>`;
-    syncForecastButtons();
+    renderForecastMiniGrid();
     return;
   }
 
   const scenario = state.forecast.scenarios.find((item) => item.label === state.forecast.selectedHorizon);
   if (!scenario) {
     ui.forecastGrid.innerHTML = "<p class='mono forecast-empty'>Sin datos suficientes para estimar escenarios.</p>";
-    syncForecastButtons();
+    renderForecastMiniGrid();
     return;
   }
 
@@ -853,7 +876,7 @@ function renderForecastStage(message = "") {
       </div>
     </article>
   `;
-  syncForecastButtons();
+  renderForecastMiniGrid();
 }
 
 function renderForecasts(bcvSeries, binanceSeries) {
@@ -1015,11 +1038,13 @@ function bindEvents() {
     });
   });
 
-  ui.forecastButtons.forEach((button) => {
-    button.addEventListener("click", () => {
-      state.forecast.selectedHorizon = button.dataset.forecastHorizon || "1H";
-      renderForecastStage();
-    });
+  ui.forecastMiniGrid.addEventListener("click", (event) => {
+    const target = event.target instanceof HTMLElement
+      ? event.target.closest("[data-forecast-horizon]")
+      : null;
+    if (!target) return;
+    state.forecast.selectedHorizon = target.dataset.forecastHorizon || "1H";
+    renderForecastStage();
   });
 
   ui.refreshPredictBtn.addEventListener("click", () => {
