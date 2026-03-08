@@ -98,7 +98,6 @@ const ui = {
   refreshPredictBtn: document.getElementById("refreshPredictBtn"),
   predictionTimestamp: document.getElementById("predictionTimestamp"),
   forecastMiniGrid: document.getElementById("forecastMiniGrid"),
-  forecastGrid: document.getElementById("forecastGrid"),
 
   bcvTrendBadge: document.getElementById("bcvTrendBadge"),
   bcvMomentumValue: document.getElementById("bcvMomentumValue"),
@@ -804,79 +803,34 @@ function buildConfidenceRing(confidence) {
   `;
 }
 
-function renderForecastMiniGrid() {
-  if (!state.forecast.scenarios.length) {
-    ui.forecastMiniGrid.innerHTML = "";
+function renderForecastMiniGrid(message = "") {
+  if (message) {
+    ui.forecastMiniGrid.innerHTML = `<p class="mono forecast-empty">${message}</p>`;
     return;
   }
 
   ui.forecastMiniGrid.innerHTML = state.forecast.scenarios.map((scenario) => {
-    const isActive = scenario.label === state.forecast.selectedHorizon;
-    const averageDeltaPct = (scenario.bcvDeltaPct + scenario.binanceDeltaPct) / 2;
-    const summaryDirection = classifyDirection(averageDeltaPct);
     return `
-      <button
-        class="forecast-mini-card${isActive ? " active" : ""}"
-        data-forecast-horizon="${scenario.label}"
-        type="button"
-        role="tab"
-        aria-selected="${isActive ? "true" : "false"}"
-      >
+      <article class="forecast-mini-card">
         <div class="forecast-mini-top">
           <strong>${scenario.label}</strong>
-          <span class="forecast-mini-score mono">${scenario.confidence}%</span>
+          <span class="forecast-mini-score mono">CONF. ${scenario.confidence}%</span>
         </div>
-        <div class="forecast-mini-body">
-          <span class="direction-badge ${summaryDirection}">${directionLabel(summaryDirection)}</span>
-          <span class="forecast-mini-delta mono">${averageDeltaPct >= 0 ? "+" : ""}${numberFormatter.format(averageDeltaPct)}%</span>
+        <div class="forecast-mini-list">
+          <div class="forecast-mini-line">
+            <span class="forecast-mini-asset forecast-mini-asset-bcv">BCV</span>
+            <span class="direction-badge ${scenario.bcvDirection}">${directionLabel(scenario.bcvDirection)}</span>
+            <span class="forecast-mini-delta mono">${scenario.bcvDeltaPct >= 0 ? "+" : ""}${numberFormatter.format(scenario.bcvDeltaPct)}%</span>
+          </div>
+          <div class="forecast-mini-line">
+            <span class="forecast-mini-asset forecast-mini-asset-binance">BINANCE</span>
+            <span class="direction-badge ${scenario.binanceDirection}">${directionLabel(scenario.binanceDirection)}</span>
+            <span class="forecast-mini-delta mono">${scenario.binanceDeltaPct >= 0 ? "+" : ""}${numberFormatter.format(scenario.binanceDeltaPct)}%</span>
+          </div>
         </div>
-      </button>
+      </article>
     `;
   }).join("");
-}
-
-function renderForecastStage(message = "") {
-  if (message) {
-    ui.forecastGrid.innerHTML = `<p class="mono forecast-empty">${message}</p>`;
-    renderForecastMiniGrid();
-    return;
-  }
-
-  const scenario = state.forecast.scenarios.find((item) => item.label === state.forecast.selectedHorizon);
-  if (!scenario) {
-    ui.forecastGrid.innerHTML = "<p class='mono forecast-empty'>Sin datos suficientes para estimar escenarios.</p>";
-    renderForecastMiniGrid();
-    return;
-  }
-
-  ui.forecastGrid.innerHTML = `
-    <article class="forecast-card forecast-card-single">
-      <div class="forecast-top">
-        <div>
-          <h4>${scenario.label}</h4>
-          <p class="forecast-meta">Lectura estimada para el horizonte seleccionado.</p>
-        </div>
-        ${buildConfidenceRing(scenario.confidence)}
-      </div>
-      <div class="forecast-list">
-        <div class="forecast-item">
-          <div>
-            <div class="forecast-item-head"><span>BCV</span><span class="direction-badge ${scenario.bcvDirection}">${directionLabel(scenario.bcvDirection)}</span></div>
-            <strong class="forecast-price mono">${formatRate(scenario.bcvTarget)}</strong>
-          </div>
-          <span class="mono">${scenario.bcvDeltaPct >= 0 ? "+" : ""}${numberFormatter.format(scenario.bcvDeltaPct)}%</span>
-        </div>
-        <div class="forecast-item">
-          <div>
-            <div class="forecast-item-head"><span>Binance</span><span class="direction-badge ${scenario.binanceDirection}">${directionLabel(scenario.binanceDirection)}</span></div>
-            <strong class="forecast-price mono">${formatRate(scenario.binanceTarget, "USDT")}</strong>
-          </div>
-          <span class="mono">${scenario.binanceDeltaPct >= 0 ? "+" : ""}${numberFormatter.format(scenario.binanceDeltaPct)}%</span>
-        </div>
-      </div>
-    </article>
-  `;
-  renderForecastMiniGrid();
 }
 
 function renderForecasts(bcvSeries, binanceSeries) {
@@ -891,7 +845,7 @@ function renderForecasts(bcvSeries, binanceSeries) {
   const binanceCurrent = state.rates.binance.value;
   if (!Number.isFinite(bcvCurrent) || !Number.isFinite(binanceCurrent)) {
     state.forecast.scenarios = [];
-    renderForecastStage("Sin datos suficientes para estimar escenarios.");
+    renderForecastMiniGrid("Sin datos suficientes para estimar escenarios.");
     return;
   }
 
@@ -916,7 +870,7 @@ function renderForecasts(bcvSeries, binanceSeries) {
       binanceDirection,
     };
   });
-  renderForecastStage();
+  renderForecastMiniGrid();
 }
 function renderAiCard(bcvStats, binanceStats) {
   const avgConfidence = Math.round((confidenceScore(bcvStats, state.history.length) + confidenceScore(binanceStats, state.history.length)) / 2);
@@ -963,7 +917,7 @@ function runPredictions() {
   const binanceSeries = periodData.map((point) => ({ t: point.t, value: point.binance }));
   if (bcvSeries.length < 3 || binanceSeries.length < 3) {
     state.forecast.scenarios = [];
-    renderForecastStage("Recolectando historial para estimar escenarios de forma informativa...");
+    renderForecastMiniGrid("Recolectando historial para estimar escenarios de forma informativa...");
     return;
   }
 
@@ -1036,15 +990,6 @@ function bindEvents() {
     button.addEventListener("click", () => {
       setPeriod(button.dataset.period || "24H");
     });
-  });
-
-  ui.forecastMiniGrid.addEventListener("click", (event) => {
-    const target = event.target instanceof HTMLElement
-      ? event.target.closest("[data-forecast-horizon]")
-      : null;
-    if (!target) return;
-    state.forecast.selectedHorizon = target.dataset.forecastHorizon || "1H";
-    renderForecastStage();
   });
 
   ui.refreshPredictBtn.addEventListener("click", () => {
