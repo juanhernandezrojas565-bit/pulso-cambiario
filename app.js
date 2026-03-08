@@ -45,8 +45,8 @@ const compactTimeFormatter = new Intl.DateTimeFormat("es-VE", {
 const state = {
   theme: "dark",
   rates: {
-    bcv: { value: null, timestamp: null, sourceTimestamp: null, sourceLabel: null, changeAbs: null, changePct: null },
-    binance: { value: null, timestamp: null, sourceTimestamp: null, sourceLabel: null, changeAbs: null, changePct: null },
+    bcv: { value: null, timestamp: null, sourceTimestamp: null, sourceLabel: null, source: null, changeAbs: null, changePct: null },
+    binance: { value: null, timestamp: null, sourceTimestamp: null, sourceLabel: null, source: null, changeAbs: null, changePct: null },
   },
   history: [],
   isLoading: false,
@@ -307,6 +307,7 @@ function hydrateRatesFromSnapshot() {
       timestamp: sourceTimestamp,
       sourceTimestamp: Number.isFinite(source.sourceTimestamp) ? Number(source.sourceTimestamp) : null,
       sourceLabel: typeof source.sourceLabel === "string" ? source.sourceLabel : null,
+      source: typeof source.source === "string" ? source.source : null,
       changeAbs: Number.isFinite(source.changeAbs) ? Number(source.changeAbs) : null,
       changePct: Number.isFinite(source.changePct) ? Number(source.changePct) : null,
     };
@@ -350,8 +351,11 @@ async function fetchBcvRate() {
   const sourceLabel = typeof data?.sourceLabel === "string" && data.sourceLabel.trim()
     ? data.sourceLabel.trim()
     : null;
+  const source = typeof data?.source === "string" && data.source.trim()
+    ? data.source.trim()
+    : null;
   if (!Number.isFinite(value)) throw new Error("BCV retornó un valor inválido");
-  return { value, timestamp, sourceTimestamp, sourceLabel, changeAbs: null, changePct: null };
+  return { value, timestamp, sourceTimestamp, sourceLabel, source, changeAbs: null, changePct: null };
 }
 
 async function fetchBinanceRate() {
@@ -369,8 +373,11 @@ async function fetchBinanceRate() {
   const timestamp = Number.isFinite(Number(data?.timestamp))
     ? Number(data.timestamp)
     : Date.now();
+  const source = typeof data?.source === "string" && data.source.trim()
+    ? data.source.trim()
+    : null;
 
-  return { value, timestamp, changeAbs: null, changePct: null };
+  return { value, timestamp, source, changeAbs: null, changePct: null };
 }
 
 function computeChange(current, key) {
@@ -393,6 +400,9 @@ function applyRateValue(key, incoming) {
     : null;
   state.rates[key].sourceLabel = typeof incoming.sourceLabel === "string" && incoming.sourceLabel.trim()
     ? incoming.sourceLabel.trim()
+    : null;
+  state.rates[key].source = typeof incoming.source === "string" && incoming.source.trim()
+    ? incoming.source.trim()
     : null;
   state.rates[key].changeAbs = Number.isFinite(incoming.changeAbs) ? incoming.changeAbs : fallback.changeAbs;
   state.rates[key].changePct = Number.isFinite(incoming.changePct) ? incoming.changePct : fallback.changePct;
@@ -465,8 +475,12 @@ function renderRateCards() {
     ? timeFormatter.format(new Date(state.rates.bcv.sourceTimestamp))
     : null;
   const bcvSourceLabel = state.rates.bcv.sourceLabel;
+  const bcvSource = state.rates.bcv.source || "";
+  const isBcvFallback = /fallback/i.test(bcvSource);
   ui.bcvUpdated.textContent = bcvSourceLabel
     ? `Fecha valor BCV: ${bcvSourceLabel} | Sync: ${bcvSync}`
+    : isBcvFallback
+    ? `Fuente BCV: respaldo temporal | Sync: ${bcvSync}`
     : bcvPublished
     ? `Publicación BCV: ${bcvPublished} | Sync: ${bcvSync}`
     : `Última actualización: ${bcvSync}`;
