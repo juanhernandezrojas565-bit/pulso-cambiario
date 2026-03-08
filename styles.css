@@ -89,20 +89,20 @@ button {
 }
 
 .app-shell {
-  width: min(1080px, calc(100% - 2rem));
-  margin: 1rem auto 2.4rem;
+  width: min(1180px, calc(100% - 2.4rem));
+  margin: 0.95rem auto 2.05rem;
 }
 
 .dashboard {
   display: grid;
-  gap: 1.15rem;
+  gap: 1rem;
 }
 
 .panel-liquid,
 .section {
   position: relative;
   overflow: hidden;
-  border-radius: 30px;
+  border-radius: 28px;
   border: 1px solid var(--border);
   background: var(--surface);
   box-shadow: var(--shadow-mid);
@@ -135,12 +135,12 @@ button {
 }
 
 .topbar {
-  padding: 1.05rem 1.15rem;
+  padding: 0.95rem 1.05rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  margin-bottom: 1.15rem;
+  margin-bottom: 1rem;
 }
 
 .brand-block {
@@ -306,13 +306,13 @@ button {
 .spread-section,
 .history-section,
 .ai-card {
-  padding: 1.45rem;
+  padding: 1.25rem;
 }
 
 .overview-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
-  gap: 1.2rem;
+  gap: 1rem;
   align-items: stretch;
 }
 
@@ -323,7 +323,7 @@ button {
 
 .snapshot-pane {
   display: grid;
-  gap: 0.8rem;
+  gap: 0.68rem;
   min-width: 0;
 }
 
@@ -379,18 +379,18 @@ button {
 }
 
 .snapshot-value {
-  font-size: clamp(2rem, 4vw, 3.3rem);
+  font-size: clamp(1.85rem, 3vw, 2.8rem);
   font-weight: 700;
   letter-spacing: -0.04em;
 }
 
 .snapshot-caption {
   color: var(--text-soft);
-  font-size: 0.98rem;
+  font-size: 0.92rem;
 }
 
 .rate-change {
-  font-size: 0.92rem;
+  font-size: 0.88rem;
   font-weight: 600;
 }
 
@@ -408,15 +408,15 @@ button {
 
 .sparkline {
   width: 100%;
-  height: 4rem;
-  border-radius: 18px;
+  height: 3.45rem;
+  border-radius: 16px;
   border: 1px solid var(--border);
   background: var(--surface-soft);
 }
 
 .snapshot-foot {
   color: var(--text-soft);
-  font-size: 0.75rem;
+  font-size: 0.72rem;
 }
 
 .snapshot-pane-binance .sparkline {
@@ -433,13 +433,13 @@ button {
 }
 
 .predictions-header {
-  min-height: 5.1rem;
+  min-height: 4.5rem;
 }
 
 .card-header h2,
 .predictions-title h2,
 .history-header h2 {
-  font-size: clamp(1.25rem, 2.4vw, 1.75rem);
+  font-size: clamp(1.18rem, 2vw, 1.6rem);
   font-weight: 600;
   letter-spacing: -0.04em;
 }
@@ -449,13 +449,13 @@ button {
 .history-header p {
   margin-top: 0.18rem;
   color: var(--text-soft);
-  font-size: 0.88rem;
+  font-size: 0.84rem;
 }
 
 .converter-layout {
-  margin-top: 1.25rem;
+  margin-top: 1rem;
   display: grid;
-  gap: 0.9rem;
+  gap: 0.8rem;
 }
 
 .field-label {
@@ -478,9 +478,9 @@ button {
   grid-template-columns: auto 1fr;
   align-items: center;
   gap: 0.25rem;
-  padding: 0 1rem;
-  min-height: 4.15rem;
-  border-radius: 24px;
+  padding: 0 0.92rem;
+  min-height: 3.75rem;
+  border-radius: 22px;
   border: 1px solid var(--border);
   background: var(--surface-soft);
   box-shadow: inset 0 1px 0 var(--highlight);
@@ -488,7 +488,7 @@ button {
 
 .calc-prefix {
   color: var(--text-soft);
-  font-size: 1.45rem;
+  font-size: 1.3rem;
   font-weight: 700;
 }
 
@@ -498,7 +498,7 @@ button {
   outline: none;
   background: transparent;
   color: var(--text-main);
-  font-size: clamp(1.8rem, 4vw, 2.2rem);
+  font-size: clamp(1.55rem, 3.2vw, 1.95rem);
   font-weight: 700;
   padding-right: 0.5rem;
 }
@@ -508,9 +508,9 @@ button {
 }
 
 .unit-pill {
-  padding: 1.15rem 1.2rem;
+  padding: 0.95rem 1rem;
   background: var(--surface-soft);
-  font-size: 1rem;
+  font-size: 0.92rem;
   font-weight: 600;
 }
 
@@ -521,10 +521,10 @@ button {
 }
 
 .preset-btn {
-  padding: 0.82rem 0.5rem;
+  padding: 0.72rem 0.45rem;
   background: var(--surface-soft);
   cursor: pointer;
-  font-size: 0.92rem;
+  font-size: 0.84rem;
   color: var(--text-soft);
   transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
 }
@@ -541,8 +541,8 @@ button {
 }
 
 .swap-btn {
-  width: 3.15rem;
-  height: 3.15rem;
+  width: 2.9rem;
+  height: 2.9rem;
   display: grid;
   place-items: center;
   border-radius: 999px;
@@ -559,17 +559,17 @@ button {
 
 .calc-results {
   display: grid;
-  gap: 0.85rem;
+  gap: 0.7rem;
 }
 
 .calc-result {
   position: relative;
-  border-radius: 24px;
+  border-radius: 22px;
   border: 1px solid var(--border);
   background: var(--surface-soft);
-  padding: 1rem 1.15rem;
+  padding: 0.88rem 1rem;
   display: grid;
-  gap: 0.35rem;
+  gap: 0.28rem;
 }
 
 .calc-result-head {
@@ -606,7 +606,7 @@ button {
 }
 
 .result-value {
-  font-size: clamp(1.6rem, 4vw, 2.25rem);
+  font-size: clamp(1.45rem, 3.2vw, 1.95rem);
   font-weight: 700;
   letter-spacing: -0.04em;
 }
@@ -620,17 +620,17 @@ button {
 .diff-line {
   text-align: center;
   color: var(--text-soft);
-  font-size: 0.92rem;
+  font-size: 0.86rem;
 }
 
 .diff-line strong {
   color: var(--text-main);
-  font-size: 0.98rem;
+  font-size: 0.92rem;
   margin: 0 0.2rem;
 }
 
 .diff-meter {
-  width: min(100%, 360px);
+  width: min(100%, 320px);
   height: 0.45rem;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.07);
@@ -686,11 +686,11 @@ button {
   display: grid;
   justify-items: center;
   gap: 0.2rem;
-  margin-top: 1.15rem;
+  margin-top: 0.9rem;
 }
 
 .spread-amount {
-  font-size: clamp(2.2rem, 4vw, 3.6rem);
+  font-size: clamp(1.9rem, 3.5vw, 3rem);
   color: var(--neg);
   font-weight: 700;
   letter-spacing: -0.05em;
@@ -698,11 +698,11 @@ button {
 
 .spread-pct {
   color: var(--neg);
-  font-size: 1.1rem;
+  font-size: 0.98rem;
 }
 
 .spread-scale-wrap {
-  margin-top: 1.35rem;
+  margin-top: 1.05rem;
 }
 
 .spread-scale-line {
@@ -741,7 +741,7 @@ button {
 }
 
 .spread-comparison {
-  margin-top: 1.55rem;
+  margin-top: 1.15rem;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   gap: 1rem;
@@ -749,10 +749,10 @@ button {
 }
 
 .spread-mini {
-  border-radius: 22px;
+  border-radius: 20px;
   border: 1px solid var(--border);
   background: var(--surface-soft);
-  padding: 1rem 1.15rem;
+  padding: 0.85rem 1rem;
 }
 
 .spread-mini p {
@@ -764,13 +764,13 @@ button {
 .spread-mini strong {
   display: block;
   margin-top: 0.25rem;
-  font-size: 1.25rem;
+  font-size: 1.12rem;
   font-weight: 700;
 }
 
 .spread-arrow {
-  width: 3.2rem;
-  height: 3.2rem;
+  width: 2.8rem;
+  height: 2.8rem;
   display: grid;
   place-items: center;
   color: var(--text-soft);
@@ -793,11 +793,11 @@ button {
 }
 
 .period-btn {
-  padding: 0.7rem 1rem;
+  padding: 0.62rem 0.85rem;
   background: var(--surface-soft);
   cursor: pointer;
   color: var(--text-soft);
-  font-size: 0.8rem;
+  font-size: 0.76rem;
   font-weight: 700;
   letter-spacing: 0.04em;
 }
@@ -811,17 +811,17 @@ button {
 .chart-card {
   position: relative;
   overflow: hidden;
-  margin-top: 1.2rem;
-  height: 22rem;
-  border-radius: 26px;
+  margin-top: 0.95rem;
+  height: 19rem;
+  border-radius: 24px;
   border: 1px solid var(--border);
   background: var(--surface-strong);
-  padding: 1rem;
+  padding: 0.85rem;
   box-shadow: var(--shadow-soft);
 }
 
 .chart-card-small {
-  height: 12.5rem;
+  height: 10.8rem;
 }
 
 .chart-card canvas {
@@ -836,8 +836,8 @@ button {
 
 .predictions-panel {
   display: grid;
-  gap: 1rem;
-  padding: 1.15rem 1.2rem;
+  gap: 0.85rem;
+  padding: 1rem 1.05rem;
 }
 
 .section-kicker {
@@ -848,11 +848,11 @@ button {
 }
 
 .section-support-copy {
-  max-width: 44rem;
-  margin: 0.32rem 0 0.95rem;
+  max-width: 56rem;
+  margin: 0.24rem 0 0.72rem;
   color: var(--text-soft);
-  font-size: 0.92rem;
-  line-height: 1.55;
+  font-size: 0.86rem;
+  line-height: 1.5;
 }
 
 .section-kicker-tight {
@@ -902,23 +902,23 @@ button {
 .forecast-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
+  gap: 0.85rem;
 }
 
 .forecast-card,
 .tech-card {
   position: relative;
   overflow: hidden;
-  border-radius: 28px;
+  border-radius: 24px;
   border: 1px solid var(--border);
   background: var(--surface);
   box-shadow: var(--shadow-soft);
 }
 
 .forecast-card {
-  padding: 1.15rem 1.2rem;
+  padding: 1rem 1.05rem;
   display: grid;
-  gap: 0.95rem;
+  gap: 0.8rem;
 }
 
 .forecast-top {
@@ -937,8 +937,8 @@ button {
 
 .confidence-wrap {
   position: relative;
-  width: 3.1rem;
-  height: 3.1rem;
+  width: 2.8rem;
+  height: 2.8rem;
   display: grid;
   place-items: center;
 }
@@ -970,7 +970,7 @@ button {
 
 .forecast-list {
   display: grid;
-  gap: 0.85rem;
+  gap: 0.72rem;
 }
 
 .forecast-item {
@@ -978,7 +978,7 @@ button {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 1rem;
   align-items: center;
-  padding-bottom: 0.8rem;
+  padding-bottom: 0.68rem;
   border-bottom: 1px solid var(--border);
 }
 
@@ -991,7 +991,7 @@ button {
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   font-weight: 700;
 }
 
@@ -1005,16 +1005,16 @@ button {
 
 .forecast-price {
   display: block;
-  margin-top: 0.55rem;
-  font-size: 1.2rem;
+  margin-top: 0.42rem;
+  font-size: 1.08rem;
   font-weight: 700;
 }
 
 .direction-badge,
 .trend-badge,
 .reliability-badge {
-  padding: 0.28rem 0.68rem;
-  font-size: 0.68rem;
+  padding: 0.25rem 0.58rem;
+  font-size: 0.62rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1051,13 +1051,13 @@ button {
 .tech-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
+  gap: 0.85rem;
 }
 
 .tech-card {
-  padding: 1.15rem 1.15rem 1.25rem;
+  padding: 1rem 1.05rem 1.05rem;
   display: grid;
-  gap: 0.95rem;
+  gap: 0.78rem;
 }
 
 .tech-card::before {
@@ -1082,13 +1082,13 @@ button {
 .tech-asset {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.62rem;
 }
 
 .tech-icon {
-  width: 2.45rem;
-  height: 2.45rem;
-  border-radius: 16px;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 14px;
   display: grid;
   place-items: center;
   border: 1px solid var(--border);
@@ -1110,13 +1110,13 @@ button {
 }
 
 .tech-asset h3 {
-  font-size: 1.1rem;
+  font-size: 1rem;
   font-weight: 700;
 }
 
 .tech-asset p {
   color: var(--text-soft);
-  font-size: 0.88rem;
+  font-size: 0.82rem;
 }
 
 .metric-row {
@@ -1124,7 +1124,7 @@ button {
   justify-content: space-between;
   gap: 1rem;
   align-items: center;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
 }
 
 .metric-row span {
@@ -1133,7 +1133,7 @@ button {
 }
 
 .metric-row strong {
-  font-size: 0.92rem;
+  font-size: 0.86rem;
 }
 
 .metric-row-soft strong {
@@ -1199,13 +1199,13 @@ button {
 .level-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.85rem;
+  gap: 0.72rem;
 }
 
 .level-box {
-  border-radius: 22px;
+  border-radius: 18px;
   border: 1px solid var(--border);
-  padding: 1rem;
+  padding: 0.85rem;
 }
 
 .support-box {
@@ -1225,12 +1225,12 @@ button {
 .level-box strong {
   display: block;
   margin-top: 0.35rem;
-  font-size: 1.1rem;
+  font-size: 1rem;
 }
 
 .ai-card {
   display: grid;
-  gap: 1rem;
+  gap: 0.85rem;
 }
 
 .ai-head {
@@ -1243,13 +1243,13 @@ button {
 .ai-title {
   display: flex;
   align-items: center;
-  gap: 0.85rem;
+  gap: 0.75rem;
 }
 
 .brain-wrap {
-  width: 2.8rem;
-  height: 2.8rem;
-  border-radius: 18px;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 16px;
   display: grid;
   place-items: center;
   background: var(--surface-soft);
@@ -1258,26 +1258,26 @@ button {
 }
 
 .brain-wrap svg {
-  width: 1.2rem;
-  height: 1.2rem;
+  width: 1.05rem;
+  height: 1.05rem;
 }
 
 .ai-title h3 {
-  font-size: 1.35rem;
+  font-size: 1.2rem;
   font-weight: 700;
 }
 
 .ai-title p {
   color: var(--text-soft);
-  font-size: 0.88rem;
+  font-size: 0.82rem;
 }
 
 .ai-summary {
   margin: 0;
   padding-left: 1.2rem;
   display: grid;
-  gap: 0.8rem;
-  font-size: 0.95rem;
+  gap: 0.65rem;
+  font-size: 0.88rem;
 }
 
 .ai-summary li::marker {
@@ -1286,9 +1286,9 @@ button {
 
 .ai-stats {
   display: flex;
-  gap: 1.2rem;
+  gap: 0.9rem;
   flex-wrap: wrap;
-  padding-top: 0.95rem;
+  padding-top: 0.78rem;
   border-top: 1px solid var(--border);
 }
 
@@ -1300,7 +1300,7 @@ button {
 .ai-stats span,
 .ai-disclaimer {
   color: var(--text-soft);
-  font-size: 0.84rem;
+  font-size: 0.78rem;
 }
 
 .ai-stats strong {
@@ -1312,9 +1312,37 @@ button {
   justify-content: center;
   gap: 1.4rem;
   flex-wrap: wrap;
-  padding: 1.3rem 0 0.2rem;
+  padding: 1rem 0 0.15rem;
   color: var(--text-soft);
-  font-size: 0.84rem;
+  font-size: 0.8rem;
+}
+
+@media (min-width: 1180px) {
+  .app-shell {
+    width: min(1240px, calc(100% - 3rem));
+  }
+
+  .topbar,
+  .market-overview,
+  .converter-card,
+  .spread-section,
+  .history-section,
+  .ai-card {
+    padding-inline: 1.2rem;
+  }
+
+  .converter-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .calc-results {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.8rem;
+  }
+
+  .diff-summary {
+    margin-top: 0.05rem;
+  }
 }
 
 .topbar button:focus-visible,
@@ -1541,8 +1569,8 @@ button {
   }
 
   .converter-layout {
-    margin-top: 0.72rem;
-    gap: 0.62rem;
+    margin-top: 0.66rem;
+    gap: 0.56rem;
   }
 
   .field-label,
@@ -1551,9 +1579,9 @@ button {
   }
 
   .section-support-copy {
-    margin: 0.26rem 0 0.8rem;
-    font-size: 0.82rem;
-    line-height: 1.48;
+    margin: 0.22rem 0 0.68rem;
+    font-size: 0.76rem;
+    line-height: 1.4;
   }
 
   .converter-input-shell {
@@ -1607,7 +1635,7 @@ button {
   }
 
   .calc-result {
-    padding: 0.74rem 0.9rem;
+    padding: 0.68rem 0.82rem;
     border-radius: 18px;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
@@ -1709,18 +1737,18 @@ button {
 
   .chart-card {
     margin-top: 0.95rem;
-    height: 15rem;
+    height: 14.4rem;
     padding: 0.8rem;
     border-radius: 22px;
   }
 
   .chart-card-small {
-    height: 9.4rem;
+    height: 8.9rem;
   }
 
   .predictions-panel {
-    gap: 0.8rem;
-    padding: 1rem;
+    gap: 0.72rem;
+    padding: 0.92rem;
     border-radius: 22px;
   }
 
@@ -1773,8 +1801,8 @@ button {
   }
 
   .forecast-card {
-    padding: 1rem;
-    gap: 0.75rem;
+    padding: 0.9rem;
+    gap: 0.68rem;
   }
 
   .forecast-top {
@@ -1786,8 +1814,8 @@ button {
   }
 
   .confidence-wrap {
-    width: 2.8rem;
-    height: 2.8rem;
+    width: 2.65rem;
+    height: 2.65rem;
   }
 
   .confidence-label {
@@ -1822,8 +1850,8 @@ button {
   }
 
   .tech-card {
-    padding: 1rem;
-    gap: 0.8rem;
+    padding: 0.92rem;
+    gap: 0.72rem;
   }
 
   .tech-head {
@@ -1874,8 +1902,8 @@ button {
   }
 
   .ai-summary {
-    gap: 0.65rem;
-    font-size: 0.87rem;
+    gap: 0.55rem;
+    font-size: 0.84rem;
   }
 
   .ai-title {
@@ -1904,8 +1932,8 @@ button {
   }
 
   .ai-stats {
-    gap: 0.8rem;
-    padding-top: 0.8rem;
+    gap: 0.72rem;
+    padding-top: 0.7rem;
   }
 
   .ai-stats strong {
