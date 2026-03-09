@@ -1,4 +1,4 @@
-﻿
+
 const UPDATE_INTERVAL_MS = 5000;
 const MAX_HISTORY_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const HISTORY_KEY = "pulso_cambiario_history_v1";
@@ -50,6 +50,8 @@ const state = {
   forecast: { selectedHorizon: "1H", scenarios: [] },
   charts: { main: null, spread: null },
   chartPayload: { points: [] },
+  deferredModulesQueued: false,
+  deferredModulesToken: 0,
 };
 
 const ui = {
@@ -202,8 +204,20 @@ function showStatus(message) {
   ui.statusMessage.classList.remove("hidden");
 }
 
-function updateLastGlobalTimestamp(ts = Date.now()) {
+function updateLastGlobalTimestamp(ts = null) {
+  if (!Number.isFinite(ts)) {
+    ui.lastGlobalUpdate.textContent = "--";
+    return;
+  }
   ui.lastGlobalUpdate.textContent = compactTimeFormatter.format(new Date(ts));
+}
+
+function getLatestRateTimestamp() {
+  const latest = Math.max(
+    Number.isFinite(state.rates.bcv.timestamp) ? state.rates.bcv.timestamp : 0,
+    Number.isFinite(state.rates.binance.timestamp) ? state.rates.binance.timestamp : 0,
+  );
+  return latest > 0 ? latest : null;
 }
 
 function updateSidebarActiveLink() {
@@ -418,6 +432,47 @@ function renderRateCards() {
   ui.bcvSparkFill.setAttribute("d", bcvSpark.fill);
   ui.binanceSparkLine.setAttribute("points", binanceSpark.line);
   ui.binanceSparkFill.setAttribute("d", binanceSpark.fill);
+}
+
+function renderPrimaryModules() {
+  renderRateCards();
+  renderCalculator();
+  renderSpread();
+  updateLastGlobalTimestamp(getLatestRateTimestamp());
+}
+
+function ensureChartsInitialized() {
+  if (state.charts.main && state.charts.spread) return;
+  createMainChart();
+  createSpreadChart();
+}
+
+function renderDeferredModules() {
+  ensureChartsInitialized();
+  renderCharts();
+  runPredictions();
+}
+
+function scheduleDeferredModules() {
+  if (state.deferredModulesQueued) return;
+  state.deferredModulesQueued = true;
+  const token = state.deferredModulesToken;
+
+  const run = () => {
+    if (token !== state.deferredModulesToken) {
+      state.deferredModulesQueued = false;
+      return;
+    }
+    state.deferredModulesQueued = false;
+    renderDeferredModules();
+  };
+
+  if (typeof window.requestIdleCallback === "function") {
+    window.requestIdleCallback(run, { timeout: 900 });
+    return;
+  }
+
+  window.setTimeout(run, 120);
 }
 
 function renderSpread() {
@@ -685,6 +740,11 @@ function updateChartsTheme() {
 }
 
 function renderCharts() {
+  if (!state.charts.main || !state.charts.spread) {
+    scheduleDeferredModules();
+    return;
+  }
+
   const periodHistory = downsample(getHistoryForPeriod(state.selectedPeriod), 220);
   state.chartPayload.points = periodHistory;
   ui.recordCounter.textContent = `Registros disponibles: ${state.history.length}`;
@@ -935,33 +995,55 @@ function runPredictions() {
 
 async function updateData({ manual = false } = {}) {
   if (state.isLoading) return;
+  state.deferredModulesToken += 1;
+  state.deferredModulesQueued = false;
   setLoading(true);
   if (manual) showStatus("Actualizando fuentes de mercado...");
-
-  const [bcvResult, binanceResult] = await Promise.allSettled([fetchBcvRate(), fetchBinanceRate()]);
   const errors = [];
+  const cycleResults = { bcv: null, binance: null };
+  let completed = 0;
 
-  if (bcvResult.status === "fulfilled") applyRateValue("bcv", bcvResult.value);
-  else errors.push(bcvResult.reason?.message || "BCV sin respuesta");
+  const handleSuccess = (key, result) => {
+    cycleResults[key] = result;
+    applyRateValue(key, result);
+    renderRateCards();
+  };
 
-  if (binanceResult.status === "fulfilled") applyRateValue("binance", binanceResult.value);
-  else errors.push(binanceResult.reason?.message || "Binance sin respuesta");
+  const finalize = () => {
+    completed += 1;
+    if (completed < 2) return;
 
-  if (Number.isFinite(state.rates.bcv.value) && Number.isFinite(state.rates.binance.value)) {
-    pushHistoryPoint({ t: Date.now(), bcv: state.rates.bcv.value, binance: state.rates.binance.value });
-  }
+    const hasClosedCycle = Boolean(cycleResults.bcv && cycleResults.binance);
+    if (hasClosedCycle && Number.isFinite(state.rates.bcv.value) && Number.isFinite(state.rates.binance.value)) {
+      pushHistoryPoint({ t: Date.now(), bcv: state.rates.bcv.value, binance: state.rates.binance.value });
+      bootstrapHistoryFromCurrent();
+      renderPrimaryModules();
+      scheduleDeferredModules();
+    }
 
-  renderRateCards();
-  renderCalculator();
-  renderSpread();
-  renderCharts();
-  runPredictions();
-  updateLastGlobalTimestamp();
+    if (errors.length) showStatus(`Actualización parcial: ${errors.join(" | ")}`);
+    else showStatus("");
 
-  if (errors.length) showStatus(`Actualización parcial: ${errors.join(" | ")}`);
-  else showStatus("");
+    setLoading(false);
+  };
 
-  setLoading(false);
+  fetchBcvRate()
+    .then((result) => {
+      handleSuccess("bcv", result);
+    })
+    .catch((error) => {
+      errors.push(error?.message || "BCV sin respuesta");
+    })
+    .finally(finalize);
+
+  fetchBinanceRate()
+    .then((result) => {
+      handleSuccess("binance", result);
+    })
+    .catch((error) => {
+      errors.push(error?.message || "Binance sin respuesta");
+    })
+    .finally(finalize);
 }
 
 function setPeriod(period) {
@@ -1031,8 +1113,7 @@ function bootstrapHistoryFromCurrent() {
 }
 
 function initCharts() {
-  createMainChart();
-  createSpreadChart();
+  ensureChartsInitialized();
 }
 
 async function init() {
@@ -1041,16 +1122,11 @@ async function init() {
   state.history = readHistory();
   renderPresets();
   ui.amountInput.value = state.converter.amountText;
-  initCharts();
-  renderCalculator();
-  renderSpread();
-  renderRateCards();
-  renderCharts();
-
-  await updateData();
+  renderPrimaryModules();
   bootstrapHistoryFromCurrent();
-  renderCharts();
   updateSidebarActiveLink();
+
+  void updateData();
 
   window.setInterval(() => {
     void updateData();
