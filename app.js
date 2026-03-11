@@ -43,6 +43,13 @@ const state = {
     bcv: { value: null, timestamp: null, sourceTimestamp: null, sourceLabel: null, changeAbs: null, changePct: null },
     binance: { value: null, timestamp: null, sourceTimestamp: null, sourceLabel: null, changeAbs: null, changePct: null },
   },
+  refreshCycle: {
+    active: false,
+    manual: false,
+    partial: false,
+    sources: { bcv: "idle", binance: "idle" },
+    errors: { bcv: "", binance: "" },
+  },
   history: [],
   isLoading: false,
   converter: { from: "USDT", amountText: "100" },
@@ -194,14 +201,129 @@ function setLoading(loading) {
   ui.refreshIcon.classList.toggle("is-spinning", loading);
 }
 
-function showStatus(message) {
+function showStatus(message, tone = "error") {
   if (!message) {
     ui.statusMessage.classList.add("hidden");
     ui.statusMessage.textContent = "";
+    ui.statusMessage.classList.remove("is-info", "is-warning", "is-error");
     return;
   }
   ui.statusMessage.textContent = message;
+  ui.statusMessage.classList.remove("is-info", "is-warning", "is-error");
+  ui.statusMessage.classList.add(`is-${tone}`);
   ui.statusMessage.classList.remove("hidden");
+}
+
+function resetRefreshCycleState() {
+  state.refreshCycle.active = false;
+  state.refreshCycle.manual = false;
+  state.refreshCycle.partial = false;
+  state.refreshCycle.sources.bcv = "idle";
+  state.refreshCycle.sources.binance = "idle";
+  state.refreshCycle.errors.bcv = "";
+  state.refreshCycle.errors.binance = "";
+}
+
+function beginRefreshCycle(manual) {
+  state.refreshCycle.active = true;
+  state.refreshCycle.manual = manual;
+  state.refreshCycle.partial = false;
+  state.refreshCycle.sources.bcv = "pending";
+  state.refreshCycle.sources.binance = "pending";
+  state.refreshCycle.errors.bcv = "";
+  state.refreshCycle.errors.binance = "";
+}
+
+function markRefreshSource(key, status, errorMessage = "") {
+  state.refreshCycle.sources[key] = status;
+  state.refreshCycle.errors[key] = errorMessage;
+}
+
+function getSourceCycleLabel(key) {
+  const sourceState = state.refreshCycle.sources[key];
+  if (sourceState === "pending") return "pendiente";
+  if (sourceState === "success") return "actualizado";
+  if (sourceState === "error") return "sin respuesta";
+  return "en espera";
+}
+
+function buildManualRefreshStatus() {
+  if (!state.refreshCycle.manual || !state.refreshCycle.active) return "";
+  return `Refresh manual en curso: BCV ${getSourceCycleLabel("bcv")} | Binance ${getSourceCycleLabel("binance")}`;
+}
+
+function updateStatusFeedback() {
+  const manualMessage = buildManualRefreshStatus();
+  if (manualMessage) {
+    showStatus(manualMessage, "info");
+    return;
+  }
+
+  if (state.refreshCycle.partial) {
+    const errors = [];
+    if (state.refreshCycle.errors.bcv) errors.push(state.refreshCycle.errors.bcv);
+    if (state.refreshCycle.errors.binance) errors.push(state.refreshCycle.errors.binance);
+    showStatus(`Actualizacion parcial: ${errors.join(" | ")}`, "warning");
+    return;
+  }
+
+  showStatus("");
+}
+
+function buildRateTimestampText(key) {
+  if (key === "bcv") {
+    const bcvSync = state.rates.bcv.timestamp
+      ? timeFormatter.format(new Date(state.rates.bcv.timestamp))
+      : "--";
+    const bcvPublished = state.rates.bcv.sourceTimestamp
+      ? timeFormatter.format(new Date(state.rates.bcv.sourceTimestamp))
+      : null;
+    const bcvSourceLabel = state.rates.bcv.sourceLabel;
+    if (bcvSourceLabel) return `Fecha valor BCV: ${bcvSourceLabel} | Sync: ${bcvSync}`;
+    if (bcvPublished) return `Publicacion BCV: ${bcvPublished} | Sync: ${bcvSync}`;
+    return `Ultima actualizacion: ${bcvSync}`;
+  }
+
+  return `Ultima actualizacion: ${
+    state.rates.binance.timestamp ? timeFormatter.format(new Date(state.rates.binance.timestamp)) : "--"
+  }`;
+}
+
+function buildRateCycleText(key) {
+  const sourceState = state.refreshCycle.sources[key];
+  const showActiveProgress = state.refreshCycle.active && state.refreshCycle.manual;
+
+  if (showActiveProgress) {
+    if (sourceState === "pending") return "Consultando fuente...";
+    if (sourceState === "success") return "Actualizado en este refresh.";
+    if (sourceState === "error") return "Fuente sin respuesta en este refresh.";
+    return "";
+  }
+
+  if (!state.refreshCycle.partial) return "";
+  if (sourceState === "success") return "Actualizado en el ultimo refresh.";
+  if (sourceState === "error") return "Sin respuesta en el ultimo refresh.";
+  return "";
+}
+
+function applyRateFootState(node, key) {
+  const sourceState = state.refreshCycle.sources[key];
+  const showActiveProgress = state.refreshCycle.active && state.refreshCycle.manual;
+  node.classList.remove("is-refresh-pending", "is-refresh-success", "is-refresh-error");
+
+  if (showActiveProgress && sourceState === "pending") {
+    node.classList.add("is-refresh-pending");
+    return;
+  }
+
+  if ((showActiveProgress || state.refreshCycle.partial) && sourceState === "success") {
+    node.classList.add("is-refresh-success");
+    return;
+  }
+
+  if ((showActiveProgress || state.refreshCycle.partial) && sourceState === "error") {
+    node.classList.add("is-refresh-error");
+  }
 }
 
 function updateLastGlobalTimestamp(ts = null) {
@@ -409,21 +531,16 @@ function renderRateCards() {
   updateChangeNode(ui.bcvChange, state.rates.bcv.changeAbs, state.rates.bcv.changePct);
   updateChangeNode(ui.binanceChange, state.rates.binance.changeAbs, state.rates.binance.changePct);
 
-  const bcvSync = state.rates.bcv.timestamp
-    ? timeFormatter.format(new Date(state.rates.bcv.timestamp))
-    : "--";
-  const bcvPublished = state.rates.bcv.sourceTimestamp
-    ? timeFormatter.format(new Date(state.rates.bcv.sourceTimestamp))
-    : null;
-  const bcvSourceLabel = state.rates.bcv.sourceLabel;
-  ui.bcvUpdated.textContent = bcvSourceLabel
-    ? `Fecha valor BCV: ${bcvSourceLabel} | Sync: ${bcvSync}`
-    : bcvPublished
-    ? `Publicación BCV: ${bcvPublished} | Sync: ${bcvSync}`
-    : `Última actualización: ${bcvSync}`;
-  ui.binanceUpdated.textContent = `Última actualización: ${
-    state.rates.binance.timestamp ? timeFormatter.format(new Date(state.rates.binance.timestamp)) : "--"
-  }`;
+  const bcvCycleText = buildRateCycleText("bcv");
+  const binanceCycleText = buildRateCycleText("binance");
+  const bcvTimestampText = buildRateTimestampText("bcv");
+  const binanceTimestampText = buildRateTimestampText("binance");
+  ui.bcvUpdated.textContent = bcvCycleText ? `${bcvCycleText} | ${bcvTimestampText}` : bcvTimestampText;
+  ui.binanceUpdated.textContent = binanceCycleText
+    ? `${binanceCycleText} | ${binanceTimestampText}`
+    : binanceTimestampText;
+  applyRateFootState(ui.bcvUpdated, "bcv");
+  applyRateFootState(ui.binanceUpdated, "binance");
 
   const sparkSource = downsample(getHistoryForPeriod("24H"), 50);
   const bcvSpark = buildSparkline(sparkSource.map((p) => p.bcv));
@@ -997,15 +1114,18 @@ async function updateData({ manual = false } = {}) {
   if (state.isLoading) return;
   state.deferredModulesToken += 1;
   state.deferredModulesQueued = false;
+  beginRefreshCycle(manual);
   setLoading(true);
-  if (manual) showStatus("Actualizando fuentes de mercado...");
-  const errors = [];
   const cycleResults = { bcv: null, binance: null };
   let completed = 0;
+  updateStatusFeedback();
+  renderRateCards();
 
   const handleSuccess = (key, result) => {
     cycleResults[key] = result;
+    markRefreshSource(key, "success");
     applyRateValue(key, result);
+    updateStatusFeedback();
     renderRateCards();
   };
 
@@ -1021,8 +1141,12 @@ async function updateData({ manual = false } = {}) {
       scheduleDeferredModules();
     }
 
-    if (errors.length) showStatus(`Actualización parcial: ${errors.join(" | ")}`);
-    else showStatus("");
+    state.refreshCycle.active = false;
+    state.refreshCycle.manual = false;
+    state.refreshCycle.partial = !hasClosedCycle;
+    if (!state.refreshCycle.partial) resetRefreshCycleState();
+    updateStatusFeedback();
+    renderRateCards();
 
     setLoading(false);
   };
@@ -1032,7 +1156,9 @@ async function updateData({ manual = false } = {}) {
       handleSuccess("bcv", result);
     })
     .catch((error) => {
-      errors.push(error?.message || "BCV sin respuesta");
+      markRefreshSource("bcv", "error", error?.message || "BCV sin respuesta");
+      updateStatusFeedback();
+      renderRateCards();
     })
     .finally(finalize);
 
@@ -1041,7 +1167,9 @@ async function updateData({ manual = false } = {}) {
       handleSuccess("binance", result);
     })
     .catch((error) => {
-      errors.push(error?.message || "Binance sin respuesta");
+      markRefreshSource("binance", "error", error?.message || "Binance sin respuesta");
+      updateStatusFeedback();
+      renderRateCards();
     })
     .finally(finalize);
 }

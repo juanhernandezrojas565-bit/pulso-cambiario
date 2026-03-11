@@ -297,6 +297,24 @@ button {
   color: var(--neg);
 }
 
+.status-message.is-info {
+  border-color: rgba(33, 134, 243, 0.18);
+  background: rgba(33, 134, 243, 0.08);
+  color: var(--bcv);
+}
+
+.status-message.is-warning {
+  border-color: rgba(217, 162, 26, 0.2);
+  background: rgba(217, 162, 26, 0.1);
+  color: var(--binance);
+}
+
+.status-message.is-error {
+  border-color: rgba(211, 76, 76, 0.18);
+  background: rgba(211, 76, 76, 0.08);
+  color: var(--neg);
+}
+
 .hidden {
   display: none;
 }
@@ -417,6 +435,19 @@ button {
 .snapshot-foot {
   color: var(--text-soft);
   font-size: 0.72rem;
+  transition: color 0.18s ease;
+}
+
+.snapshot-foot.is-refresh-pending {
+  color: var(--binance);
+}
+
+.snapshot-foot.is-refresh-success {
+  color: var(--pos);
+}
+
+.snapshot-foot.is-refresh-error {
+  color: var(--neg);
 }
 
 .snapshot-pane-binance .sparkline {

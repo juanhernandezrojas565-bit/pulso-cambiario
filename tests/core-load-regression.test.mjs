@@ -42,6 +42,10 @@ test("BCV primero y Binance despues: actualiza tarjetas individuales sin recalcu
   assert.equal(app.state.rates.binance.value, null);
   assert.equal(app.ui.bcvRate.textContent, "36,50 Bs/USD");
   assert.equal(app.ui.binanceRate.textContent, "-- Bs/USDT");
+  assert.match(app.ui.bcvUpdated.textContent, /Fecha valor BCV:/);
+  assert.equal(app.ui.bcvUpdated.classList.contains("is-refresh-success"), false);
+  assert.equal(app.ui.binanceUpdated.textContent, "Ultima actualizacion: --");
+  assert.equal(app.ui.binanceUpdated.classList.contains("is-refresh-pending"), false);
   assert.equal(primaryModulesSpy.callCount, 0);
   assert.equal(app.state.history.length, 0);
   assert.equal(idleCallbacks.length, 0);
@@ -52,6 +56,10 @@ test("BCV primero y Binance despues: actualiza tarjetas individuales sin recalcu
 
   assert.equal(app.state.rates.binance.value, 38.12);
   assert.equal(app.ui.binanceRate.textContent, "38,12 Bs/USDT");
+  assert.match(app.ui.bcvUpdated.textContent, /Fecha valor BCV:/);
+  assert.match(app.ui.binanceUpdated.textContent, /Ultima actualizacion:/);
+  assert.equal(app.ui.bcvUpdated.classList.contains("is-refresh-success"), false);
+  assert.equal(app.ui.binanceUpdated.classList.contains("is-refresh-success"), false);
   assert.equal(primaryModulesSpy.callCount, 1);
   assert.equal(app.state.history.length, 1);
   assert.equal(idleCallbacks.length, 1);
@@ -72,6 +80,10 @@ test("Binance primero y BCV despues: mantiene el mismo cierre seguro de ciclo", 
   assert.equal(app.state.rates.binance.value, 38.12);
   assert.equal(app.ui.bcvRate.textContent, "-- Bs/USD");
   assert.equal(app.ui.binanceRate.textContent, "38,12 Bs/USDT");
+  assert.equal(app.ui.bcvUpdated.textContent, "Ultima actualizacion: --");
+  assert.equal(app.ui.bcvUpdated.classList.contains("is-refresh-pending"), false);
+  assert.match(app.ui.binanceUpdated.textContent, /Ultima actualizacion:/);
+  assert.equal(app.ui.binanceUpdated.classList.contains("is-refresh-success"), false);
   assert.equal(primaryModulesSpy.callCount, 0);
   assert.equal(app.state.history.length, 0);
   assert.equal(idleCallbacks.length, 0);
@@ -82,6 +94,8 @@ test("Binance primero y BCV despues: mantiene el mismo cierre seguro de ciclo", 
 
   assert.equal(app.state.rates.bcv.value, 36.5);
   assert.equal(app.ui.bcvRate.textContent, "36,50 Bs/USD");
+  assert.match(app.ui.bcvUpdated.textContent, /Fecha valor BCV:/);
+  assert.equal(app.ui.bcvUpdated.classList.contains("is-refresh-success"), false);
   assert.equal(primaryModulesSpy.callCount, 1);
   assert.equal(app.state.history.length, 1);
   assert.equal(idleCallbacks.length, 1);
@@ -106,12 +120,17 @@ test("Si una fuente falla y la otra responde, mantiene actualizacion parcial seg
   assert.equal(app.state.rates.binance.value, null);
   assert.equal(app.ui.bcvRate.textContent, "36,50 Bs/USD");
   assert.equal(app.ui.binanceRate.textContent, "-- Bs/USDT");
+  assert.match(app.ui.bcvUpdated.textContent, /Actualizado en el ultimo refresh\./);
+  assert.match(app.ui.binanceUpdated.textContent, /Sin respuesta en el ultimo refresh\./);
+  assert.equal(app.ui.bcvUpdated.classList.contains("is-refresh-success"), true);
+  assert.equal(app.ui.binanceUpdated.classList.contains("is-refresh-error"), true);
   assert.equal(primaryModulesSpy.callCount, 0);
   assert.equal(app.state.history.length, 0);
   assert.equal(idleCallbacks.length, 0);
-  assert.match(app.ui.statusMessage.textContent, /Actualizaci.n parcial:/);
+  assert.match(app.ui.statusMessage.textContent, /Actualizacion parcial:/);
   assert.match(app.ui.statusMessage.textContent, /Binance API no disponible \(502\)/);
   assert.equal(app.ui.statusMessage.classList.contains("hidden"), false);
+  assert.equal(app.ui.statusMessage.classList.contains("is-warning"), true);
 });
 
 test("Refresh manual durante un ciclo activo no abre un segundo ciclo concurrente", async () => {
@@ -124,7 +143,8 @@ test("Refresh manual durante un ciclo activo no abre un segundo ciclo concurrent
 
   assert.equal(fetchController.calls.length, 2);
   assert.equal(tokenAfterFirstStart, 1);
-  assert.match(app.ui.statusMessage.textContent, /Actualizando fuentes de mercado/);
+  assert.match(app.ui.statusMessage.textContent, /Refresh manual en curso: BCV pendiente \| Binance pendiente/);
+  assert.equal(app.ui.statusMessage.classList.contains("is-info"), true);
 
   const secondAttempt = app.updateData({ manual: true });
   await secondAttempt;
@@ -134,11 +154,57 @@ test("Refresh manual durante un ciclo activo no abre un segundo ciclo concurrent
   assert.equal(app.state.isLoading, true);
 
   fetchController.resolveJson(BCV_URL, payloads.bcv);
+  await flushAsyncWork();
+
+  assert.match(app.ui.statusMessage.textContent, /Refresh manual en curso: BCV actualizado \| Binance pendiente/);
+
   fetchController.resolveJson(BINANCE_URL, payloads.binance);
   await updatePromise;
   await flushAsyncWork();
 
   assert.equal(app.state.isLoading, false);
+  assert.equal(app.ui.statusMessage.classList.contains("hidden"), true);
+});
+
+test("Polling automatico sano no muestra estados de progreso en footers durante el ciclo", async () => {
+  const { app, fetchController } = createHarness();
+  const payloads = createSuccessfulPayloads();
+  disableHeavyRenderPath(app);
+
+  const firstCycle = app.updateData();
+  fetchController.resolveJson(BCV_URL, payloads.bcv);
+  fetchController.resolveJson(BINANCE_URL, payloads.binance);
+  await firstCycle;
+  await flushAsyncWork();
+
+  const secondCycle = app.updateData();
+  assert.equal(app.ui.statusMessage.classList.contains("hidden"), true);
+  assert.doesNotMatch(app.ui.bcvUpdated.textContent, /Consultando fuente|Actualizado en este refresh/);
+  assert.doesNotMatch(app.ui.binanceUpdated.textContent, /Consultando fuente|Actualizado en este refresh/);
+
+  fetchController.resolveJson(BCV_URL, {
+    ...payloads.bcv,
+    value: 36.8,
+    timestamp: payloads.bcv.timestamp + 10_000,
+    sourceLabel: "09/03/2026 08:05 AM",
+  });
+  await flushAsyncWork();
+
+  assert.equal(app.ui.statusMessage.classList.contains("hidden"), true);
+  assert.doesNotMatch(app.ui.bcvUpdated.textContent, /Consultando fuente|Actualizado en este refresh/);
+  assert.doesNotMatch(app.ui.binanceUpdated.textContent, /Consultando fuente|Actualizado en este refresh/);
+
+  fetchController.resolveJson(BINANCE_URL, {
+    ...payloads.binance,
+    value: 38.4,
+    timestamp: payloads.binance.timestamp + 10_000,
+  });
+  await secondCycle;
+  await flushAsyncWork();
+
+  assert.equal(app.ui.statusMessage.classList.contains("hidden"), true);
+  assert.doesNotMatch(app.ui.bcvUpdated.textContent, /Consultando fuente|Actualizado en este refresh/);
+  assert.doesNotMatch(app.ui.binanceUpdated.textContent, /Consultando fuente|Actualizado en este refresh/);
 });
 
 test("El polling automatico no se solapa con un ciclo activo", async () => {
