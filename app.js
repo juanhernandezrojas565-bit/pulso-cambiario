@@ -140,12 +140,41 @@ function parseLocaleNumber(value) {
 
   const commaCount = (clean.match(/,/g) || []).length;
   const dotCount = (clean.match(/\./g) || []).length;
+  const lastComma = clean.lastIndexOf(",");
+  const lastDot = clean.lastIndexOf(".");
+
+  const normalizeSingleSeparator = (separator) => {
+    const parts = clean.split(separator);
+    if (parts.length === 1) return clean;
+
+    const firstPart = parts[0].replace(/^[+-]/, "");
+    const lastPart = parts[parts.length - 1];
+    const hasGroupedThousands = firstPart.length >= 1
+      && firstPart.length <= 3
+      && parts.slice(1).every((part) => /^\d{3}$/.test(part));
+
+    if (hasGroupedThousands) {
+      const hasMultipleGroups = parts.length > 2;
+      const looksLikeThousands = hasMultipleGroups || lastPart === "000" || firstPart.length > 1;
+      if (looksLikeThousands) {
+        return clean.replace(new RegExp(`\\${separator}`, "g"), "");
+      }
+    }
+
+    return separator === "," ? clean.replace(/,/g, ".") : clean;
+  };
 
   if (commaCount > 0 && dotCount > 0) {
-    return Number.parseFloat(clean.replace(/\./g, "").replace(/,/g, "."));
+    if (lastComma > lastDot) {
+      return Number.parseFloat(clean.replace(/\./g, "").replace(/,/g, "."));
+    }
+    return Number.parseFloat(clean.replace(/,/g, ""));
   }
   if (commaCount > 0) {
-    return Number.parseFloat(clean.replace(/,/g, "."));
+    return Number.parseFloat(normalizeSingleSeparator(","));
+  }
+  if (dotCount > 0) {
+    return Number.parseFloat(normalizeSingleSeparator("."));
   }
   return Number.parseFloat(clean);
 }

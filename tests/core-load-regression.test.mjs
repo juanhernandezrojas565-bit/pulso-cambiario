@@ -25,6 +25,11 @@ function disableHeavyRenderPath(app) {
   app.setFunction("renderDeferredModules", () => {});
 }
 
+function seedConverterRates(app) {
+  app.state.rates.bcv.value = 36.5;
+  app.state.rates.binance.value = 38.12;
+}
+
 test("BCV primero y Binance despues: actualiza tarjetas individuales sin recalcular derivados hasta cerrar ciclo", async () => {
   const { app, fetchController, idleCallbacks } = createHarness();
   const payloads = createSuccessfulPayloads();
@@ -228,4 +233,108 @@ test("El polling automatico no se solapa con un ciclo activo", async () => {
   assert.equal(fetchController.calls.length, 2);
   assert.equal(app.state.deferredModulesToken, 1);
   assert.equal(app.state.isLoading, true);
+});
+
+test("Convertidor: preset Bs 5.000 en VES -> USDT se interpreta como cinco mil y no como cinco", () => {
+  const { app } = createHarness();
+  const renderCalculator = app.getFunction("renderCalculator");
+  seedConverterRates(app);
+
+  app.state.converter.from = "VES";
+  app.state.converter.amountText = "5.000";
+  renderCalculator();
+
+  assert.equal(app.ui.bcvResult.textContent, "136,99 USDT");
+  assert.equal(app.ui.binanceResult.textContent, "131,16 USDT");
+  assert.equal(app.ui.calcDiffAmount.textContent, "-5,82 USDT");
+});
+
+test("Convertidor: preset Bs 10.000 en VES -> USDT se interpreta como diez mil", () => {
+  const { app } = createHarness();
+  const renderCalculator = app.getFunction("renderCalculator");
+  seedConverterRates(app);
+
+  app.state.converter.from = "VES";
+  app.state.converter.amountText = "10.000";
+  renderCalculator();
+
+  assert.equal(app.ui.bcvResult.textContent, "273,97 USDT");
+  assert.equal(app.ui.binanceResult.textContent, "262,33 USDT");
+  assert.equal(app.ui.calcDiffAmount.textContent, "-11,64 USDT");
+});
+
+test("Convertidor: input manual acepta miles y decimales en formatos es-VE y en-US", () => {
+  const { app } = createHarness();
+  const parseLocaleNumber = app.getFunction("parseLocaleNumber");
+  const renderCalculator = app.getFunction("renderCalculator");
+  seedConverterRates(app);
+
+  assert.equal(parseLocaleNumber("Bs 12.345,67"), 12345.67);
+  assert.equal(parseLocaleNumber("12,345.67"), 12345.67);
+  assert.equal(parseLocaleNumber("5.123"), 5.123);
+
+  app.state.converter.from = "VES";
+  app.state.converter.amountText = "";
+  app.ui.amountInput.value = "Bs 12.345,67";
+  renderCalculator();
+
+  assert.equal(app.ui.bcvResult.textContent, "338,24 USDT");
+  assert.equal(app.ui.binanceResult.textContent, "323,86 USDT");
+});
+
+test("Convertidor: presets en USDT -> VES mantienen el comportamiento aprobado", () => {
+  const { app } = createHarness();
+  const renderCalculator = app.getFunction("renderCalculator");
+  seedConverterRates(app);
+
+  app.state.converter.from = "USDT";
+  app.state.converter.amountText = "1.000";
+  renderCalculator();
+
+  assert.equal(app.ui.bcvResult.textContent, "36.500,00 Bs");
+  assert.equal(app.ui.binanceResult.textContent, "38.120,00 Bs");
+  assert.equal(app.ui.calcDiffAmount.textContent, "+1.620,00 Bs");
+});
+
+test("Convertidor: swap ida y vuelta conserva el monto normalizado y recupera el resultado original", () => {
+  const { app } = createHarness();
+  const bindEvents = app.getFunction("bindEvents");
+  seedConverterRates(app);
+  bindEvents();
+
+  app.state.converter.from = "VES";
+  app.ui.amountInput.value = "5.000";
+  app.ui.amountInput.dispatch("input");
+
+  assert.equal(app.ui.bcvResult.textContent, "136,99 USDT");
+  assert.equal(app.ui.binanceResult.textContent, "131,16 USDT");
+
+  app.ui.swapBtn.dispatch("click");
+
+  assert.equal(app.state.converter.from, "USDT");
+  assert.equal(app.ui.bcvResult.textContent, "182.500,00 Bs");
+  assert.equal(app.ui.binanceResult.textContent, "190.600,00 Bs");
+
+  app.ui.swapBtn.dispatch("click");
+
+  assert.equal(app.state.converter.from, "VES");
+  assert.equal(app.ui.bcvResult.textContent, "136,99 USDT");
+  assert.equal(app.ui.binanceResult.textContent, "131,16 USDT");
+});
+
+test("Convertidor: estado vacio mantiene resultados y diff en blanco seguro", () => {
+  const { app } = createHarness();
+  const renderCalculator = app.getFunction("renderCalculator");
+  seedConverterRates(app);
+
+  app.state.converter.from = "VES";
+  app.state.converter.amountText = "";
+  app.ui.amountInput.value = "";
+  renderCalculator();
+
+  assert.equal(app.ui.bcvResult.textContent, "--");
+  assert.equal(app.ui.binanceResult.textContent, "--");
+  assert.equal(app.ui.calcDiffAmount.textContent, "--");
+  assert.equal(app.ui.calcDiffPct.textContent, "--");
+  assert.equal(app.ui.calcDiffFill.style.width, "0%");
 });

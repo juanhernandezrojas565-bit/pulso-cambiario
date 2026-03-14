@@ -17,6 +17,8 @@ globalThis.__pulsoTestExports = {
   },
   getFunction(name) {
     switch (name) {
+      case "parseLocaleNumber": return parseLocaleNumber;
+      case "renderCalculator": return renderCalculator;
       case "renderPrimaryModules": return renderPrimaryModules;
       case "renderDeferredModules": return renderDeferredModules;
       case "renderPresets": return renderPresets;
@@ -29,6 +31,12 @@ globalThis.__pulsoTestExports = {
   },
   setFunction(name, value) {
     switch (name) {
+      case "parseLocaleNumber":
+        parseLocaleNumber = value;
+        return;
+      case "renderCalculator":
+        renderCalculator = value;
+        return;
       case "renderPrimaryModules":
         renderPrimaryModules = value;
         return;
