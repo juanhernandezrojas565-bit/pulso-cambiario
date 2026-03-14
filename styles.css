@@ -1,51 +1,60 @@
 :root {
   color-scheme: light;
-  --page-bg: #f3f2ef;
-  --surface: rgba(255, 255, 255, 0.92);
-  --surface-strong: #ffffff;
-  --surface-soft: rgba(247, 247, 245, 0.95);
-  --surface-accent: rgba(233, 241, 251, 0.98);
-  --text-main: #171717;
-  --text-soft: #666666;
-  --text-muted: #8e8e8e;
-  --border: rgba(22, 22, 22, 0.08);
-  --border-strong: rgba(22, 22, 22, 0.12);
-  --shadow-soft: 0 10px 22px rgba(28, 25, 23, 0.05);
-  --shadow-mid: 0 18px 44px rgba(28, 25, 23, 0.08);
-  --highlight: rgba(255, 255, 255, 0.95);
-  --sheen: rgba(255, 255, 255, 0.72);
-  --bcv: #2186f3;
-  --bcv-soft: rgba(33, 134, 243, 0.12);
-  --binance: #d9a21a;
-  --binance-soft: rgba(217, 162, 26, 0.14);
+  --page-bg: #f4f7fb;
+  --surface: rgba(255, 255, 255, 0.58);
+  --surface-strong: rgba(255, 255, 255, 0.84);
+  --surface-soft: rgba(255, 255, 255, 0.44);
+  --surface-accent: rgba(239, 246, 255, 0.78);
+  --text-main: #0f172a;
+  --text-soft: #526072;
+  --text-muted: #7a8594;
+  --border: rgba(15, 23, 42, 0.09);
+  --border-strong: rgba(15, 23, 42, 0.14);
+  --shadow-soft: 0 10px 26px rgba(15, 23, 42, 0.08);
+  --shadow-mid: 0 24px 64px rgba(15, 23, 42, 0.11);
+  --highlight: rgba(255, 255, 255, 0.82);
+  --sheen: rgba(255, 255, 255, 0.52);
+  --bcv: #1d8cff;
+  --bcv-soft: rgba(29, 140, 255, 0.14);
+  --binance: #e6a623;
+  --binance-soft: rgba(230, 166, 35, 0.18);
   --pos: #26a269;
   --neg: #d34c4c;
-  --neutral: #8b8b8b;
-  --ring-track: rgba(0, 0, 0, 0.08);
+  --neutral: #728095;
+  --ring-track: rgba(15, 23, 42, 0.08);
   --ring-fill: #2492ff;
-  --chart-grid: rgba(0, 0, 0, 0.06);
+  --chart-grid: rgba(15, 23, 42, 0.07);
+  --mesh-a: rgba(37, 99, 235, 0.24);
+  --mesh-b: rgba(14, 165, 233, 0.18);
+  --mesh-c: rgba(250, 204, 21, 0.16);
+  --mesh-d: rgba(16, 185, 129, 0.12);
+  --glass-blur: 28px;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --page-bg: #000000;
-  --surface: rgba(14, 14, 14, 0.94);
-  --surface-strong: #0f0f10;
-  --surface-soft: rgba(21, 21, 22, 0.97);
-  --surface-accent: rgba(14, 24, 38, 0.98);
-  --text-main: #f5f5f5;
-  --text-soft: #b2b2b2;
-  --text-muted: #8b8b8f;
-  --border: rgba(255, 255, 255, 0.08);
+  --page-bg: #07111f;
+  --surface: rgba(10, 18, 31, 0.58);
+  --surface-strong: rgba(12, 22, 38, 0.78);
+  --surface-soft: rgba(255, 255, 255, 0.06);
+  --surface-accent: rgba(11, 30, 54, 0.76);
+  --text-main: #eff6ff;
+  --text-soft: #acb8ca;
+  --text-muted: #7f8da3;
+  --border: rgba(255, 255, 255, 0.1);
   --border-strong: rgba(255, 255, 255, 0.12);
-  --shadow-soft: 0 16px 28px rgba(0, 0, 0, 0.28);
-  --shadow-mid: 0 24px 64px rgba(0, 0, 0, 0.36);
-  --highlight: rgba(255, 255, 255, 0.1);
-  --sheen: rgba(255, 255, 255, 0.08);
-  --bcv-soft: rgba(33, 134, 243, 0.18);
-  --binance-soft: rgba(217, 162, 26, 0.18);
+  --shadow-soft: 0 18px 32px rgba(2, 6, 23, 0.3);
+  --shadow-mid: 0 28px 72px rgba(2, 6, 23, 0.42);
+  --highlight: rgba(255, 255, 255, 0.09);
+  --sheen: rgba(255, 255, 255, 0.06);
+  --bcv-soft: rgba(29, 140, 255, 0.16);
+  --binance-soft: rgba(230, 166, 35, 0.16);
   --ring-track: rgba(255, 255, 255, 0.08);
   --chart-grid: rgba(255, 255, 255, 0.08);
+  --mesh-a: rgba(37, 99, 235, 0.2);
+  --mesh-b: rgba(168, 85, 247, 0.15);
+  --mesh-c: rgba(250, 204, 21, 0.1);
+  --mesh-d: rgba(20, 184, 166, 0.08);
 }
 
 * {
@@ -63,6 +72,33 @@ body {
   color: var(--text-main);
   font-family: "Plus Jakarta Sans", "Segoe UI", sans-serif;
   line-height: 1.45;
+  position: relative;
+  overflow-x: hidden;
+}
+
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -2;
+}
+
+body::before {
+  background:
+    radial-gradient(80rem 40rem at 0% 10%, var(--mesh-a), transparent 55%),
+    radial-gradient(55rem 30rem at 100% 12%, var(--mesh-b), transparent 58%),
+    radial-gradient(50rem 28rem at 72% 55%, var(--mesh-c), transparent 52%),
+    radial-gradient(46rem 24rem at 24% 88%, var(--mesh-d), transparent 52%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0));
+}
+
+body::after {
+  z-index: -1;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0)),
+    transparent;
 }
 
 h1,
@@ -89,8 +125,8 @@ button {
 }
 
 .app-shell {
-  width: min(1180px, calc(100% - 2.4rem));
-  margin: 0.95rem auto 2.05rem;
+  width: min(1240px, calc(100% - 2.6rem));
+  margin: 1.1rem auto 2.35rem;
 }
 
 .dashboard {
@@ -105,6 +141,8 @@ button {
   border-radius: 28px;
   border: 1px solid var(--border);
   background: var(--surface);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.45);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.45);
   box-shadow: var(--shadow-mid);
 }
 
@@ -135,58 +173,64 @@ button {
 }
 
 .topbar {
-  padding: 0.95rem 1.05rem;
+  padding: 1rem 1.25rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  margin-bottom: 1rem;
+  margin-bottom: 0.9rem;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.03)),
+    var(--surface);
 }
 
 .brand-block {
   display: flex;
   align-items: center;
-  gap: 0.85rem;
+  gap: 0.95rem;
 }
 
 .brand-mark {
-  width: 2.65rem;
-  height: 2.65rem;
+  width: 3rem;
+  height: 3rem;
   border-radius: 999px;
   display: grid;
   place-items: center;
-  background: var(--surface-soft);
-  border: 1px solid var(--border);
+  background:
+    radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.34), transparent 55%),
+    linear-gradient(135deg, rgba(29, 140, 255, 0.2), rgba(230, 166, 35, 0.16));
+  border: 1px solid rgba(255, 255, 255, 0.24);
   color: var(--bcv);
-  box-shadow: inset 0 1px 0 var(--highlight);
+  box-shadow: inset 0 1px 0 var(--highlight), 0 12px 28px rgba(29, 140, 255, 0.12);
 }
 
 .brand-mark svg {
-  width: 1.3rem;
-  height: 1.3rem;
+  width: 1.42rem;
+  height: 1.42rem;
 }
 
 .brand-copy {
   display: grid;
-  gap: 0.05rem;
+  gap: 0.08rem;
 }
 
 .brand-title {
-  font-size: 1rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-size: 1.04rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .brand-subtitle {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   color: var(--text-soft);
+  letter-spacing: 0.02em;
 }
 
 .topbar-actions {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.65rem;
   flex-wrap: wrap;
   justify-content: flex-end;
 }
@@ -198,7 +242,7 @@ button {
 }
 
 #lastGlobalUpdate {
-  display: none;
+  display: inline-flex;
 }
 
 .meta-pill,
@@ -219,10 +263,10 @@ button {
 }
 
 .meta-pill {
-  padding: 0.48rem 0.78rem;
-  font-size: 0.76rem;
+  padding: 0.58rem 0.9rem;
+  font-size: 0.74rem;
   color: var(--text-soft);
-  background: var(--surface-soft);
+  background: rgba(255, 255, 255, 0.16);
   white-space: nowrap;
 }
 
@@ -230,13 +274,13 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.48rem 0.78rem;
-  background: rgba(38, 162, 105, 0.1);
-  border-color: rgba(38, 162, 105, 0.2);
+  padding: 0.58rem 0.9rem;
+  background: rgba(38, 162, 105, 0.12);
+  border-color: rgba(38, 162, 105, 0.22);
   color: var(--pos);
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
   white-space: nowrap;
 }
 
@@ -253,11 +297,11 @@ button {
 }
 
 .icon-btn {
-  width: 2.9rem;
-  height: 2.9rem;
+  width: 2.8rem;
+  height: 2.8rem;
   display: grid;
   place-items: center;
-  background: var(--surface-soft);
+  background: rgba(255, 255, 255, 0.16);
   color: var(--text-main);
   cursor: pointer;
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
@@ -327,10 +371,19 @@ button {
   padding: 1.25rem;
 }
 
+.market-overview {
+  padding: 1.4rem;
+  background:
+    radial-gradient(70rem 24rem at 8% 0%, rgba(29, 140, 255, 0.12), transparent 46%),
+    radial-gradient(46rem 18rem at 92% 8%, rgba(230, 166, 35, 0.14), transparent 42%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.02)),
+    var(--surface);
+}
+
 .overview-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
-  gap: 1rem;
+  gap: 1.1rem;
   align-items: stretch;
 }
 
@@ -341,12 +394,33 @@ button {
 
 .snapshot-pane {
   display: grid;
-  gap: 0.68rem;
+  gap: 0.82rem;
   min-width: 0;
+  padding: 1.2rem 1.2rem 1.05rem;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.06)),
+    rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
 .snapshot-pane-binance {
   text-align: right;
+}
+
+.snapshot-pane-bcv {
+  background:
+    linear-gradient(180deg, rgba(29, 140, 255, 0.1), rgba(255, 255, 255, 0.04) 24%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.06)),
+    rgba(255, 255, 255, 0.05);
+}
+
+.snapshot-pane-binance {
+  background:
+    linear-gradient(180deg, rgba(230, 166, 35, 0.1), rgba(255, 255, 255, 0.04) 24%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.06)),
+    rgba(255, 255, 255, 0.05);
 }
 
 .snapshot-top {
@@ -369,15 +443,17 @@ button {
 
 .snapshot-label {
   color: var(--text-soft);
-  font-size: 0.9rem;
-  letter-spacing: 0.16em;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
 }
 
 .snapshot-chip {
-  padding: 0.26rem 0.58rem;
-  background: var(--surface-soft);
-  font-size: 0.7rem;
+  padding: 0.34rem 0.68rem;
+  background: rgba(255, 255, 255, 0.16);
+  font-size: 0.64rem;
+  font-weight: 700;
   color: var(--neutral);
 }
 
@@ -389,7 +465,7 @@ button {
 
 .snapshot-main {
   display: grid;
-  gap: 0.25rem;
+  gap: 0.3rem;
 }
 
 .snapshot-pane-binance .snapshot-main {
@@ -397,18 +473,19 @@ button {
 }
 
 .snapshot-value {
-  font-size: clamp(1.85rem, 3vw, 2.8rem);
-  font-weight: 700;
-  letter-spacing: -0.04em;
+  font-size: clamp(2.6rem, 4.6vw, 4.2rem);
+  font-weight: 800;
+  letter-spacing: -0.06em;
+  line-height: 0.95;
 }
 
 .snapshot-caption {
   color: var(--text-soft);
-  font-size: 0.92rem;
+  font-size: 0.82rem;
 }
 
 .rate-change {
-  font-size: 0.88rem;
+  font-size: 0.8rem;
   font-weight: 600;
 }
 
@@ -426,15 +503,18 @@ button {
 
 .sparkline {
   width: 100%;
-  height: 3.45rem;
-  border-radius: 16px;
+  height: 4rem;
+  border-radius: 20px;
   border: 1px solid var(--border);
-  background: var(--surface-soft);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04)),
+    rgba(255, 255, 255, 0.04);
 }
 
 .snapshot-foot {
   color: var(--text-soft);
   font-size: 0.72rem;
+  line-height: 1.4;
   transition: color 0.18s ease;
 }
 
@@ -1419,7 +1499,7 @@ button {
 
 @media (min-width: 1180px) {
   .app-shell {
-    width: min(1240px, calc(100% - 3rem));
+    width: min(1280px, calc(100% - 3rem));
   }
 
   .topbar,
@@ -1514,7 +1594,7 @@ button {
 @media (max-width: 760px) {
   .app-shell {
     width: min(100% - 0.9rem, 100%);
-    margin-top: 0.5rem;
+    margin-top: 0.55rem;
   }
 
   .dashboard,
@@ -1528,7 +1608,7 @@ button {
   .spread-section,
   .history-section,
   .ai-card {
-    padding: 0.95rem;
+    padding: 0.98rem;
     border-radius: 24px;
   }
 
@@ -1541,7 +1621,7 @@ button {
   }
 
   .topbar {
-    gap: 0.85rem;
+    gap: 0.95rem;
   }
 
   .brand-block {
@@ -1550,29 +1630,33 @@ button {
   }
 
   .brand-mark {
-    width: 2.45rem;
-    height: 2.45rem;
+    width: 2.65rem;
+    height: 2.65rem;
   }
 
   .brand-title {
-    font-size: 0.94rem;
+    font-size: 0.96rem;
   }
 
   .brand-subtitle {
-    font-size: 0.76rem;
+    font-size: 0.74rem;
   }
 
   .topbar-actions {
     width: 100%;
     display: flex;
     align-items: center;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     justify-content: flex-start;
     gap: 0.5rem;
   }
 
+  #lastGlobalUpdate {
+    order: 3;
+  }
+
   .online-chip {
-    min-height: 2.55rem;
+    min-height: 2.5rem;
   }
 
   .topbar-buttons {
@@ -1582,12 +1666,12 @@ button {
 
   .online-chip,
   .icon-btn {
-    min-height: 2.55rem;
+    min-height: 2.5rem;
   }
 
   .icon-btn {
-    width: 2.55rem;
-    height: 2.55rem;
+    width: 2.5rem;
+    height: 2.5rem;
   }
 
   .market-overview,
@@ -1598,11 +1682,13 @@ button {
   }
 
   .overview-grid {
-    gap: 0.95rem;
+    gap: 0.88rem;
   }
 
   .snapshot-pane {
-    gap: 0.62rem;
+    gap: 0.72rem;
+    padding: 1rem 0.95rem 0.92rem;
+    border-radius: 22px;
   }
 
   .snapshot-top {
@@ -1615,13 +1701,13 @@ button {
   }
 
   .snapshot-label {
-    font-size: 0.78rem;
-    letter-spacing: 0.12em;
+    font-size: 0.68rem;
+    letter-spacing: 0.16em;
   }
 
   .snapshot-chip {
-    padding: 0.22rem 0.52rem;
-    font-size: 0.64rem;
+    padding: 0.24rem 0.52rem;
+    font-size: 0.58rem;
   }
 
   .snapshot-main {
@@ -1629,25 +1715,25 @@ button {
   }
 
   .snapshot-value {
-    font-size: clamp(1.75rem, 10vw, 2.45rem);
+    font-size: clamp(2.1rem, 11vw, 2.95rem);
     line-height: 1.02;
   }
 
   .snapshot-caption {
-    font-size: 0.84rem;
-  }
-
-  .rate-change {
     font-size: 0.78rem;
   }
 
+  .rate-change {
+    font-size: 0.72rem;
+  }
+
   .sparkline {
-    height: 3rem;
-    border-radius: 16px;
+    height: 3.3rem;
+    border-radius: 18px;
   }
 
   .snapshot-foot {
-    font-size: 0.68rem;
+    font-size: 0.64rem;
     line-height: 1.35;
   }
 
@@ -2058,6 +2144,10 @@ button {
 }
 
 @media (max-width: 420px) {
+  #lastGlobalUpdate {
+    display: none;
+  }
+
   .app-shell {
     width: min(100% - 0.7rem, 100%);
     margin-top: 0.35rem;
