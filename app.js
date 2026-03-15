@@ -679,7 +679,7 @@ function renderPresets() {
 
 function renderCalculator() {
   const fromUsdt = state.converter.from === "USDT";
-  ui.conversionDirection.textContent = `Dirección: ${fromUsdt ? "USDT -> VES" : "VES -> USDT"}`;
+  ui.conversionDirection.textContent = `Dirección: ${fromUsdt ? "USDT → VES" : "VES → USDT"}`;
   ui.amountPrefix.textContent = fromUsdt ? "$" : "Bs";
   if (ui.amountUnit) ui.amountUnit.textContent = fromUsdt ? "USDT" : "VES";
 
