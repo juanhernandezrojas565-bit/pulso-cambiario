@@ -299,6 +299,48 @@ function updateStatusFeedback() {
   showStatus("");
 }
 
+function syncRefreshVisualState() {
+  updateStatusFeedback();
+  renderRateCards();
+}
+
+function startRefreshCycle(manual) {
+  state.deferredModulesToken += 1;
+  state.deferredModulesQueued = false;
+  beginRefreshCycle(manual);
+  setLoading(true);
+  syncRefreshVisualState();
+}
+
+function applyRefreshSourceSuccess(cycleResults, key, result) {
+  cycleResults[key] = result;
+  markRefreshSource(key, "success");
+  applyRateValue(key, result);
+  syncRefreshVisualState();
+}
+
+function applyRefreshSourceError(key, error, fallbackMessage) {
+  markRefreshSource(key, "error", error?.message || fallbackMessage);
+  syncRefreshVisualState();
+}
+
+function closeRefreshCycle(cycleResults) {
+  const hasClosedCycle = Boolean(cycleResults.bcv && cycleResults.binance);
+  if (hasClosedCycle && Number.isFinite(state.rates.bcv.value) && Number.isFinite(state.rates.binance.value)) {
+    pushHistoryPoint({ t: Date.now(), bcv: state.rates.bcv.value, binance: state.rates.binance.value });
+    bootstrapHistoryFromCurrent();
+    renderPrimaryModules();
+    scheduleDeferredModules();
+  }
+
+  state.refreshCycle.active = false;
+  state.refreshCycle.manual = false;
+  state.refreshCycle.partial = !hasClosedCycle;
+  if (!state.refreshCycle.partial) resetRefreshCycleState();
+  syncRefreshVisualState();
+  setLoading(false);
+}
+
 function buildRateTimestampText(key) {
   if (key === "bcv") {
     const bcvSync = state.rates.bcv.timestamp
@@ -1141,43 +1183,18 @@ function runPredictions() {
 
 async function updateData({ manual = false } = {}) {
   if (state.isLoading) return;
-  state.deferredModulesToken += 1;
-  state.deferredModulesQueued = false;
-  beginRefreshCycle(manual);
-  setLoading(true);
+  startRefreshCycle(manual);
   const cycleResults = { bcv: null, binance: null };
   let completed = 0;
-  updateStatusFeedback();
-  renderRateCards();
 
   const handleSuccess = (key, result) => {
-    cycleResults[key] = result;
-    markRefreshSource(key, "success");
-    applyRateValue(key, result);
-    updateStatusFeedback();
-    renderRateCards();
+    applyRefreshSourceSuccess(cycleResults, key, result);
   };
 
   const finalize = () => {
     completed += 1;
     if (completed < 2) return;
-
-    const hasClosedCycle = Boolean(cycleResults.bcv && cycleResults.binance);
-    if (hasClosedCycle && Number.isFinite(state.rates.bcv.value) && Number.isFinite(state.rates.binance.value)) {
-      pushHistoryPoint({ t: Date.now(), bcv: state.rates.bcv.value, binance: state.rates.binance.value });
-      bootstrapHistoryFromCurrent();
-      renderPrimaryModules();
-      scheduleDeferredModules();
-    }
-
-    state.refreshCycle.active = false;
-    state.refreshCycle.manual = false;
-    state.refreshCycle.partial = !hasClosedCycle;
-    if (!state.refreshCycle.partial) resetRefreshCycleState();
-    updateStatusFeedback();
-    renderRateCards();
-
-    setLoading(false);
+    closeRefreshCycle(cycleResults);
   };
 
   fetchBcvRate()
@@ -1185,9 +1202,7 @@ async function updateData({ manual = false } = {}) {
       handleSuccess("bcv", result);
     })
     .catch((error) => {
-      markRefreshSource("bcv", "error", error?.message || "BCV sin respuesta");
-      updateStatusFeedback();
-      renderRateCards();
+      applyRefreshSourceError("bcv", error, "BCV sin respuesta");
     })
     .finally(finalize);
 
@@ -1196,9 +1211,7 @@ async function updateData({ manual = false } = {}) {
       handleSuccess("binance", result);
     })
     .catch((error) => {
-      markRefreshSource("binance", "error", error?.message || "Binance sin respuesta");
-      updateStatusFeedback();
-      renderRateCards();
+      applyRefreshSourceError("binance", error, "Binance sin respuesta");
     })
     .finally(finalize);
 }
