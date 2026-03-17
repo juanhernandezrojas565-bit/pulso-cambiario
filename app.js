@@ -1,13 +1,8 @@
-﻿
+
 const UPDATE_INTERVAL_MS = 5000;
 const MAX_HISTORY_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const HISTORY_KEY = "pulso_cambiario_history_v1";
 const THEME_KEY = "pulso_cambiario_theme";
-const RATE_SNAPSHOT_KEY = "pulso_cambiario_rates_v1";
-const SNAPSHOT_MAX_AGE_MS = {
-  bcv: 24 * 60 * 60 * 1000,
-  binance: 15 * 60 * 1000,
-};
 
 const PERIOD_TO_MS = {
   "1H": 1 * 60 * 60 * 1000,
@@ -45,8 +40,15 @@ const compactTimeFormatter = new Intl.DateTimeFormat("es-VE", {
 const state = {
   theme: "dark",
   rates: {
-    bcv: { value: null, timestamp: null, sourceTimestamp: null, sourceLabel: null, source: null, changeAbs: null, changePct: null },
-    binance: { value: null, timestamp: null, sourceTimestamp: null, sourceLabel: null, source: null, changeAbs: null, changePct: null },
+    bcv: { value: null, timestamp: null, sourceTimestamp: null, sourceLabel: null, changeAbs: null, changePct: null },
+    binance: { value: null, timestamp: null, sourceTimestamp: null, sourceLabel: null, changeAbs: null, changePct: null },
+  },
+  refreshCycle: {
+    active: false,
+    manual: false,
+    partial: false,
+    sources: { bcv: "idle", binance: "idle" },
+    errors: { bcv: "", binance: "" },
   },
   history: [],
   isLoading: false,
@@ -56,6 +58,7 @@ const state = {
   charts: { main: null, spread: null },
   chartPayload: { points: [] },
   deferredModulesQueued: false,
+  deferredModulesToken: 0,
 };
 
 const ui = {
@@ -137,12 +140,41 @@ function parseLocaleNumber(value) {
 
   const commaCount = (clean.match(/,/g) || []).length;
   const dotCount = (clean.match(/\./g) || []).length;
+  const lastComma = clean.lastIndexOf(",");
+  const lastDot = clean.lastIndexOf(".");
+
+  const normalizeSingleSeparator = (separator) => {
+    const parts = clean.split(separator);
+    if (parts.length === 1) return clean;
+
+    const firstPart = parts[0].replace(/^[+-]/, "");
+    const lastPart = parts[parts.length - 1];
+    const hasGroupedThousands = firstPart.length >= 1
+      && firstPart.length <= 3
+      && parts.slice(1).every((part) => /^\d{3}$/.test(part));
+
+    if (hasGroupedThousands) {
+      const hasMultipleGroups = parts.length > 2;
+      const looksLikeThousands = hasMultipleGroups || lastPart === "000" || firstPart.length > 1;
+      if (looksLikeThousands) {
+        return clean.replace(new RegExp(`\\${separator}`, "g"), "");
+      }
+    }
+
+    return separator === "," ? clean.replace(/,/g, ".") : clean;
+  };
 
   if (commaCount > 0 && dotCount > 0) {
-    return Number.parseFloat(clean.replace(/\./g, "").replace(/,/g, "."));
+    if (lastComma > lastDot) {
+      return Number.parseFloat(clean.replace(/\./g, "").replace(/,/g, "."));
+    }
+    return Number.parseFloat(clean.replace(/,/g, ""));
   }
   if (commaCount > 0) {
-    return Number.parseFloat(clean.replace(/,/g, "."));
+    return Number.parseFloat(normalizeSingleSeparator(","));
+  }
+  if (dotCount > 0) {
+    return Number.parseFloat(normalizeSingleSeparator("."));
   }
   return Number.parseFloat(clean);
 }
@@ -198,25 +230,145 @@ function setLoading(loading) {
   ui.refreshIcon.classList.toggle("is-spinning", loading);
 }
 
-function showStatus(message) {
+function showStatus(message, tone = "error") {
   if (!message) {
     ui.statusMessage.classList.add("hidden");
     ui.statusMessage.textContent = "";
+    ui.statusMessage.classList.remove("is-info", "is-warning", "is-error");
     return;
   }
   ui.statusMessage.textContent = message;
+  ui.statusMessage.classList.remove("is-info", "is-warning", "is-error");
+  ui.statusMessage.classList.add(`is-${tone}`);
   ui.statusMessage.classList.remove("hidden");
 }
 
-function updateLastGlobalTimestamp(ts = Date.now()) {
+function resetRefreshCycleState() {
+  state.refreshCycle.active = false;
+  state.refreshCycle.manual = false;
+  state.refreshCycle.partial = false;
+  state.refreshCycle.sources.bcv = "idle";
+  state.refreshCycle.sources.binance = "idle";
+  state.refreshCycle.errors.bcv = "";
+  state.refreshCycle.errors.binance = "";
+}
+
+function beginRefreshCycle(manual) {
+  state.refreshCycle.active = true;
+  state.refreshCycle.manual = manual;
+  state.refreshCycle.partial = false;
+  state.refreshCycle.sources.bcv = "pending";
+  state.refreshCycle.sources.binance = "pending";
+  state.refreshCycle.errors.bcv = "";
+  state.refreshCycle.errors.binance = "";
+}
+
+function markRefreshSource(key, status, errorMessage = "") {
+  state.refreshCycle.sources[key] = status;
+  state.refreshCycle.errors[key] = errorMessage;
+}
+
+function getSourceCycleLabel(key) {
+  const sourceState = state.refreshCycle.sources[key];
+  if (sourceState === "pending") return "pendiente";
+  if (sourceState === "success") return "actualizado";
+  if (sourceState === "error") return "sin respuesta";
+  return "en espera";
+}
+
+function buildManualRefreshStatus() {
+  if (!state.refreshCycle.manual || !state.refreshCycle.active) return "";
+  return `Refresh manual en curso: BCV ${getSourceCycleLabel("bcv")} | Binance ${getSourceCycleLabel("binance")}`;
+}
+
+function updateStatusFeedback() {
+  const manualMessage = buildManualRefreshStatus();
+  if (manualMessage) {
+    showStatus(manualMessage, "info");
+    return;
+  }
+
+  if (state.refreshCycle.partial) {
+    const errors = [];
+    if (state.refreshCycle.errors.bcv) errors.push(state.refreshCycle.errors.bcv);
+    if (state.refreshCycle.errors.binance) errors.push(state.refreshCycle.errors.binance);
+    showStatus(`Actualizacion parcial: ${errors.join(" | ")}`, "warning");
+    return;
+  }
+
+  showStatus("");
+}
+
+function buildRateTimestampText(key) {
+  if (key === "bcv") {
+    const bcvSync = state.rates.bcv.timestamp
+      ? timeFormatter.format(new Date(state.rates.bcv.timestamp))
+      : "--";
+    const bcvPublished = state.rates.bcv.sourceTimestamp
+      ? timeFormatter.format(new Date(state.rates.bcv.sourceTimestamp))
+      : null;
+    const bcvSourceLabel = state.rates.bcv.sourceLabel;
+    if (bcvSourceLabel) return `Fecha valor BCV: ${bcvSourceLabel} | Sync: ${bcvSync}`;
+    if (bcvPublished) return `Publicacion BCV: ${bcvPublished} | Sync: ${bcvSync}`;
+    return `Ultima actualizacion: ${bcvSync}`;
+  }
+
+  return `Ultima actualizacion: ${
+    state.rates.binance.timestamp ? timeFormatter.format(new Date(state.rates.binance.timestamp)) : "--"
+  }`;
+}
+
+function buildRateCycleText(key) {
+  const sourceState = state.refreshCycle.sources[key];
+  const showActiveProgress = state.refreshCycle.active && state.refreshCycle.manual;
+
+  if (showActiveProgress) {
+    if (sourceState === "pending") return "Consultando fuente...";
+    if (sourceState === "success") return "Actualizado en este refresh.";
+    if (sourceState === "error") return "Fuente sin respuesta en este refresh.";
+    return "";
+  }
+
+  if (!state.refreshCycle.partial) return "";
+  if (sourceState === "success") return "Actualizado en el ultimo refresh.";
+  if (sourceState === "error") return "Sin respuesta en el ultimo refresh.";
+  return "";
+}
+
+function applyRateFootState(node, key) {
+  const sourceState = state.refreshCycle.sources[key];
+  const showActiveProgress = state.refreshCycle.active && state.refreshCycle.manual;
+  node.classList.remove("is-refresh-pending", "is-refresh-success", "is-refresh-error");
+
+  if (showActiveProgress && sourceState === "pending") {
+    node.classList.add("is-refresh-pending");
+    return;
+  }
+
+  if ((showActiveProgress || state.refreshCycle.partial) && sourceState === "success") {
+    node.classList.add("is-refresh-success");
+    return;
+  }
+
+  if ((showActiveProgress || state.refreshCycle.partial) && sourceState === "error") {
+    node.classList.add("is-refresh-error");
+  }
+}
+
+function updateLastGlobalTimestamp(ts = null) {
+  if (!Number.isFinite(ts)) {
+    ui.lastGlobalUpdate.textContent = "--";
+    return;
+  }
   ui.lastGlobalUpdate.textContent = compactTimeFormatter.format(new Date(ts));
 }
 
 function getLatestRateTimestamp() {
-  return Math.max(
+  const latest = Math.max(
     Number.isFinite(state.rates.bcv.timestamp) ? state.rates.bcv.timestamp : 0,
     Number.isFinite(state.rates.binance.timestamp) ? state.rates.binance.timestamp : 0,
-  ) || Date.now();
+  );
+  return latest > 0 ? latest : null;
 }
 
 function updateSidebarActiveLink() {
@@ -266,57 +418,6 @@ function writeHistory() {
   localStorage.setItem(HISTORY_KEY, JSON.stringify(state.history));
 }
 
-function readRateSnapshot() {
-  try {
-    const raw = localStorage.getItem(RATE_SNAPSHOT_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object") return null;
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-function writeRateSnapshot() {
-  try {
-    localStorage.setItem(RATE_SNAPSHOT_KEY, JSON.stringify({
-      savedAt: Date.now(),
-      rates: state.rates,
-    }));
-  } catch {
-    // Ignore localStorage write errors.
-  }
-}
-
-function hydrateRatesFromSnapshot() {
-  const snapshot = readRateSnapshot();
-  const rates = snapshot?.rates;
-  if (!rates || typeof rates !== "object") return false;
-
-  let hydrated = false;
-  ["bcv", "binance"].forEach((key) => {
-    const source = rates[key];
-    if (!source || !Number.isFinite(source.value)) return;
-    const sourceTimestamp = Number.isFinite(source.timestamp) ? Number(source.timestamp) : snapshot.savedAt || 0;
-    const maxAge = SNAPSHOT_MAX_AGE_MS[key] || 0;
-    if (!sourceTimestamp || (maxAge > 0 && Date.now() - sourceTimestamp > maxAge)) return;
-    state.rates[key] = {
-      ...state.rates[key],
-      value: Number(source.value),
-      timestamp: sourceTimestamp,
-      sourceTimestamp: Number.isFinite(source.sourceTimestamp) ? Number(source.sourceTimestamp) : null,
-      sourceLabel: typeof source.sourceLabel === "string" ? source.sourceLabel : null,
-      source: typeof source.source === "string" ? source.source : null,
-      changeAbs: Number.isFinite(source.changeAbs) ? Number(source.changeAbs) : null,
-      changePct: Number.isFinite(source.changePct) ? Number(source.changePct) : null,
-    };
-    hydrated = true;
-  });
-
-  return hydrated;
-}
-
 function pushHistoryPoint(point) {
   if (!Number.isFinite(point.bcv) || !Number.isFinite(point.binance)) return;
   const last = state.history[state.history.length - 1];
@@ -338,7 +439,7 @@ function getPreviousValue(key) {
   return null;
 }
 async function fetchBcvRate() {
-  const response = await fetch("/api/bcv-rate");
+  const response = await fetch("/api/bcv-rate", { cache: "no-store" });
   if (!response.ok) throw new Error(`BCV API no disponible (${response.status})`);
   const data = await response.json();
   const value = Number.parseFloat(data?.value);
@@ -351,15 +452,12 @@ async function fetchBcvRate() {
   const sourceLabel = typeof data?.sourceLabel === "string" && data.sourceLabel.trim()
     ? data.sourceLabel.trim()
     : null;
-  const source = typeof data?.source === "string" && data.source.trim()
-    ? data.source.trim()
-    : null;
   if (!Number.isFinite(value)) throw new Error("BCV retornó un valor inválido");
-  return { value, timestamp, sourceTimestamp, sourceLabel, source, changeAbs: null, changePct: null };
+  return { value, timestamp, sourceTimestamp, sourceLabel, changeAbs: null, changePct: null };
 }
 
 async function fetchBinanceRate() {
-  const response = await fetch("/api/binance-p2p");
+  const response = await fetch("/api/binance-p2p", { cache: "no-store" });
   if (!response.ok) {
     throw new Error(`Binance API no disponible (${response.status})`);
   }
@@ -373,11 +471,8 @@ async function fetchBinanceRate() {
   const timestamp = Number.isFinite(Number(data?.timestamp))
     ? Number(data.timestamp)
     : Date.now();
-  const source = typeof data?.source === "string" && data.source.trim()
-    ? data.source.trim()
-    : null;
 
-  return { value, timestamp, source, changeAbs: null, changePct: null };
+  return { value, timestamp, changeAbs: null, changePct: null };
 }
 
 function computeChange(current, key) {
@@ -400,9 +495,6 @@ function applyRateValue(key, incoming) {
     : null;
   state.rates[key].sourceLabel = typeof incoming.sourceLabel === "string" && incoming.sourceLabel.trim()
     ? incoming.sourceLabel.trim()
-    : null;
-  state.rates[key].source = typeof incoming.source === "string" && incoming.source.trim()
-    ? incoming.source.trim()
     : null;
   state.rates[key].changeAbs = Number.isFinite(incoming.changeAbs) ? incoming.changeAbs : fallback.changeAbs;
   state.rates[key].changePct = Number.isFinite(incoming.changePct) ? incoming.changePct : fallback.changePct;
@@ -468,25 +560,16 @@ function renderRateCards() {
   updateChangeNode(ui.bcvChange, state.rates.bcv.changeAbs, state.rates.bcv.changePct);
   updateChangeNode(ui.binanceChange, state.rates.binance.changeAbs, state.rates.binance.changePct);
 
-  const bcvSync = state.rates.bcv.timestamp
-    ? timeFormatter.format(new Date(state.rates.bcv.timestamp))
-    : "--";
-  const bcvPublished = state.rates.bcv.sourceTimestamp
-    ? timeFormatter.format(new Date(state.rates.bcv.sourceTimestamp))
-    : null;
-  const bcvSourceLabel = state.rates.bcv.sourceLabel;
-  const bcvSource = state.rates.bcv.source || "";
-  const isBcvFallback = /fallback/i.test(bcvSource);
-  ui.bcvUpdated.textContent = bcvSourceLabel
-    ? `Fecha valor BCV: ${bcvSourceLabel} | Sync: ${bcvSync}`
-    : isBcvFallback
-    ? `Fuente BCV: respaldo temporal | Sync: ${bcvSync}`
-    : bcvPublished
-    ? `Publicación BCV: ${bcvPublished} | Sync: ${bcvSync}`
-    : `Última actualización: ${bcvSync}`;
-  ui.binanceUpdated.textContent = `Última actualización: ${
-    state.rates.binance.timestamp ? timeFormatter.format(new Date(state.rates.binance.timestamp)) : "--"
-  }`;
+  const bcvCycleText = buildRateCycleText("bcv");
+  const binanceCycleText = buildRateCycleText("binance");
+  const bcvTimestampText = buildRateTimestampText("bcv");
+  const binanceTimestampText = buildRateTimestampText("binance");
+  ui.bcvUpdated.textContent = bcvCycleText ? `${bcvCycleText} | ${bcvTimestampText}` : bcvTimestampText;
+  ui.binanceUpdated.textContent = binanceCycleText
+    ? `${binanceCycleText} | ${binanceTimestampText}`
+    : binanceTimestampText;
+  applyRateFootState(ui.bcvUpdated, "bcv");
+  applyRateFootState(ui.binanceUpdated, "binance");
 
   const sparkSource = downsample(getHistoryForPeriod("24H"), 50);
   const bcvSpark = buildSparkline(sparkSource.map((p) => p.bcv));
@@ -519,8 +602,13 @@ function renderDeferredModules() {
 function scheduleDeferredModules() {
   if (state.deferredModulesQueued) return;
   state.deferredModulesQueued = true;
+  const token = state.deferredModulesToken;
 
   const run = () => {
+    if (token !== state.deferredModulesToken) {
+      state.deferredModulesQueued = false;
+      return;
+    }
     state.deferredModulesQueued = false;
     renderDeferredModules();
   };
@@ -591,7 +679,7 @@ function renderPresets() {
 
 function renderCalculator() {
   const fromUsdt = state.converter.from === "USDT";
-  ui.conversionDirection.textContent = `Dirección: ${fromUsdt ? "USDT -> VES" : "VES -> USDT"}`;
+  ui.conversionDirection.textContent = `Dirección: ${fromUsdt ? "USDT → VES" : "VES → USDT"}`;
   ui.amountPrefix.textContent = fromUsdt ? "$" : "Bs";
   if (ui.amountUnit) ui.amountUnit.textContent = fromUsdt ? "USDT" : "VES";
 
@@ -1053,31 +1141,41 @@ function runPredictions() {
 
 async function updateData({ manual = false } = {}) {
   if (state.isLoading) return;
+  state.deferredModulesToken += 1;
+  state.deferredModulesQueued = false;
+  beginRefreshCycle(manual);
   setLoading(true);
-  if (manual) showStatus("Actualizando fuentes de mercado...");
-  const errors = [];
+  const cycleResults = { bcv: null, binance: null };
   let completed = 0;
+  updateStatusFeedback();
+  renderRateCards();
 
   const handleSuccess = (key, result) => {
+    cycleResults[key] = result;
+    markRefreshSource(key, "success");
     applyRateValue(key, result);
-    renderPrimaryModules();
-    writeRateSnapshot();
+    updateStatusFeedback();
+    renderRateCards();
   };
 
   const finalize = () => {
     completed += 1;
     if (completed < 2) return;
 
-    if (Number.isFinite(state.rates.bcv.value) && Number.isFinite(state.rates.binance.value)) {
+    const hasClosedCycle = Boolean(cycleResults.bcv && cycleResults.binance);
+    if (hasClosedCycle && Number.isFinite(state.rates.bcv.value) && Number.isFinite(state.rates.binance.value)) {
       pushHistoryPoint({ t: Date.now(), bcv: state.rates.bcv.value, binance: state.rates.binance.value });
-      writeRateSnapshot();
+      bootstrapHistoryFromCurrent();
+      renderPrimaryModules();
+      scheduleDeferredModules();
     }
 
-    bootstrapHistoryFromCurrent();
-    scheduleDeferredModules();
-
-    if (errors.length) showStatus(`Actualización parcial: ${errors.join(" | ")}`);
-    else showStatus("");
+    state.refreshCycle.active = false;
+    state.refreshCycle.manual = false;
+    state.refreshCycle.partial = !hasClosedCycle;
+    if (!state.refreshCycle.partial) resetRefreshCycleState();
+    updateStatusFeedback();
+    renderRateCards();
 
     setLoading(false);
   };
@@ -1087,7 +1185,9 @@ async function updateData({ manual = false } = {}) {
       handleSuccess("bcv", result);
     })
     .catch((error) => {
-      errors.push(error?.message || "BCV sin respuesta");
+      markRefreshSource("bcv", "error", error?.message || "BCV sin respuesta");
+      updateStatusFeedback();
+      renderRateCards();
     })
     .finally(finalize);
 
@@ -1096,7 +1196,9 @@ async function updateData({ manual = false } = {}) {
       handleSuccess("binance", result);
     })
     .catch((error) => {
-      errors.push(error?.message || "Binance sin respuesta");
+      markRefreshSource("binance", "error", error?.message || "Binance sin respuesta");
+      updateStatusFeedback();
+      renderRateCards();
     })
     .finally(finalize);
 }
@@ -1175,16 +1277,11 @@ async function init() {
   initTheme();
   bindEvents();
   state.history = readHistory();
-  const hydratedFromSnapshot = hydrateRatesFromSnapshot();
   renderPresets();
   ui.amountInput.value = state.converter.amountText;
   renderPrimaryModules();
-  if (hydratedFromSnapshot) {
-    showStatus("Mostrando el último valor guardado mientras se actualizan las fuentes.");
-  }
   bootstrapHistoryFromCurrent();
   updateSidebarActiveLink();
-  scheduleDeferredModules();
 
   void updateData();
 
