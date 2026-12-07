@@ -242,7 +242,7 @@ export function createFetchController() {
   };
 }
 
-export function createHarness() {
+export function createHarness({ storage = createStorage() } = {}) {
   const { document, elements } = createDocument();
   const fetchController = createFetchController();
   const idleCallbacks = [];
@@ -288,7 +288,7 @@ export function createHarness() {
     Set,
     document,
     window: windowObject,
-    localStorage: createStorage(),
+    localStorage: storage,
     history: { replaceState() {} },
     fetch: fetchController.fetch.bind(fetchController),
     getComputedStyle() {

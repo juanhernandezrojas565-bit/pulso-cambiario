@@ -338,3 +338,28 @@ test("Convertidor: estado vacio mantiene resultados y diff en blanco seguro", ()
   assert.equal(app.ui.calcDiffPct.textContent, "--");
   assert.equal(app.ui.calcDiffFill.style.width, "0%");
 });
+
+test("El tablero arranca y vuelve a consultar tasas si el almacenamiento está bloqueado", async () => {
+  const blockedStorage = {
+    getItem() { throw new Error("Almacenamiento bloqueado"); },
+    setItem() { throw new Error("Almacenamiento bloqueado"); },
+  };
+  const { app, fetchController, intervals } = createHarness({ storage: blockedStorage });
+  const payloads = createSuccessfulPayloads();
+  disableHeavyRenderPath(app);
+
+  await app.init();
+  assert.equal(app.state.theme, "light");
+  fetchController.resolveJson(BCV_URL, payloads.bcv);
+  fetchController.resolveJson(BINANCE_URL, payloads.binance);
+  await flushAsyncWork();
+
+  assert.equal(app.state.history.length, 1);
+  assert.equal(app.state.isLoading, false);
+  intervals[0].callback();
+  assert.equal(fetchController.calls.length, 4);
+  fetchController.resolveJson(BCV_URL, payloads.bcv);
+  fetchController.resolveJson(BINANCE_URL, payloads.binance);
+  await flushAsyncWork();
+  assert.equal(app.state.isLoading, false);
+});

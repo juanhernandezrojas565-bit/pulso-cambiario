@@ -5,7 +5,6 @@ import json
 import os
 import re
 import socket
-import ssl
 import statistics
 import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -60,14 +59,8 @@ def _get_text(url: str, timeout: float = 15.0) -> str:
     },
     method="GET",
   )
-  try:
-    with urlopen(req, timeout=timeout) as response:
-      return response.read().decode("utf-8", errors="ignore")
-  except Exception:
-    # El certificado TLS de BCV puede fallar en algunos entornos Windows.
-    insecure_ctx = ssl._create_unverified_context()
-    with urlopen(req, timeout=timeout, context=insecure_ctx) as response:
-      return response.read().decode("utf-8", errors="ignore")
+  with urlopen(req, timeout=timeout) as response:
+    return response.read().decode("utf-8", errors="ignore")
 
 
 def _safe_float(value):

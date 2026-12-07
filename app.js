@@ -208,20 +208,29 @@ function getCssVar(name) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
+function writeLocalStorage(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // La sesión puede seguir funcionando con los datos en memoria.
+  }
+}
+
 function setTheme(theme) {
   state.theme = theme;
   document.documentElement.setAttribute("data-theme", theme);
-  localStorage.setItem(THEME_KEY, theme);
+  writeLocalStorage(THEME_KEY, theme);
   updateChartsTheme();
 }
 
 function initTheme() {
-  const stored = localStorage.getItem(THEME_KEY);
-  if (stored === "light" || stored === "dark") {
-    setTheme(stored);
-    return;
+  let stored;
+  try {
+    stored = localStorage.getItem(THEME_KEY);
+  } catch {
+    // El navegador puede bloquear el acceso al almacenamiento.
   }
-  setTheme("light");
+  setTheme(stored === "dark" ? "dark" : "light");
 }
 
 function setLoading(loading) {
@@ -457,7 +466,7 @@ function readHistory() {
 }
 
 function writeHistory() {
-  localStorage.setItem(HISTORY_KEY, JSON.stringify(state.history));
+  writeLocalStorage(HISTORY_KEY, JSON.stringify(state.history));
 }
 
 function pushHistoryPoint(point) {
