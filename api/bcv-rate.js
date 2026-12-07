@@ -1,7 +1,5 @@
 "use strict";
 
-const https = require("node:https");
-
 const BCV_WEB_URL = "https://www.bcv.org.ve/";
 const BCV_FALLBACK_URL = "https://ve.dolarapi.com/v1/dolares/oficial";
 
@@ -33,44 +31,6 @@ function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timeout));
-}
-
-function fetchBcvHtmlUnsafeTls(timeoutMs = 20000) {
-  return new Promise((resolve, reject) => {
-    const req = https.request(
-      BCV_WEB_URL,
-      {
-        method: "GET",
-        headers: {
-          Accept: "text/html,application/xhtml+xml",
-          "Cache-Control": "no-cache",
-          Pragma: "no-cache",
-          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36",
-        },
-        rejectUnauthorized: false,
-      },
-      (res) => {
-        let data = "";
-        res.setEncoding("utf8");
-        res.on("data", (chunk) => {
-          data += chunk;
-        });
-        res.on("end", () => {
-          if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
-            resolve(data);
-            return;
-          }
-          reject(new Error(`BCV HTML unsafe TLS ${res.statusCode || "sin status"}`));
-        });
-      },
-    );
-
-    req.setTimeout(timeoutMs, () => {
-      req.destroy(new Error("Timeout BCV unsafe TLS"));
-    });
-    req.on("error", reject);
-    req.end();
-  });
 }
 
 function cleanHtmlText(value) {
@@ -149,12 +109,7 @@ async function fetchBcvOfficial() {
     const html = await response.text();
     return extractBcvFromHtml(html);
   } catch {
-    try {
-      const html = await fetchBcvHtmlUnsafeTls();
-      return extractBcvFromHtml(html);
-    } catch {
-      return fetchBcvFallback();
-    }
+    return fetchBcvFallback();
   }
 }
 
