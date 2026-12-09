@@ -22,7 +22,6 @@ globalThis.__pulsoTestExports = {
       case "renderPrimaryModules": return renderPrimaryModules;
       case "renderPresets": return renderPresets;
       case "renderRateCards": return renderRateCards;
-      case "refreshP2pSellReference": return refreshP2pSellReference;
       case "bindEvents": return bindEvents;
       default:
         throw new Error(\`Unknown function: \${name}\`);

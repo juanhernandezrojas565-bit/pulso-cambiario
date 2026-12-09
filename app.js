@@ -3,15 +3,22 @@ const UPDATE_INTERVAL_MS = 5000;
 const MAX_HISTORY_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const HISTORY_KEY = "pulso_cambiario_history_v1";
 const SPARKLINE_WINDOW_MS = 24 * 60 * 60 * 1000;
-const DIRECT_REFRESH_INTERVAL_MS = 60_000;
+const P2P_HISTORY_KEY = "pulso_cambiario_p2p_quote_history_v1";
+const P2P_MAX_AGE_MS = 120_000;
+const DIRECT_REFRESH_INTERVAL_MS = 10_000;
 const DIRECT_HISTORY_KEY = "pulso_cambiario_direct_history_v1";
-const DIRECT_HISTORY_LIMIT = 30;
+const MARKET_HISTORY_LIMIT = 30;
 const DEPOSIT_FACTOR = 0.985;
 const WITHDRAWAL_FACTOR = 0.997;
 
 const numberFormatter = new Intl.NumberFormat("es-VE", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
+});
+
+const p2pFormatter = new Intl.NumberFormat("es-VE", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 3,
 });
 
 const cryptoAmountFormatter = new Intl.NumberFormat("es-VE", {
@@ -39,7 +46,6 @@ const compactTimeFormatter = new Intl.DateTimeFormat("es-VE", {
 const state = {
   rates: {
     bcv: { value: null, timestamp: null, sourceTimestamp: null, sourceLabel: null, changeAbs: null, changePct: null },
-    binance: { value: null, timestamp: null, sourceTimestamp: null, sourceLabel: null, changeAbs: null, changePct: null },
   },
   refreshCycle: {
     active: false,
@@ -49,10 +55,13 @@ const state = {
     errors: { bcv: "", binance: "" },
   },
   history: [],
-  direct: { reading: null, history: [], p2pSell: null, loading: false },
+  p2p: { reading: null, history: [] },
+  direct: { reading: null, history: [], loading: false },
   isLoading: false,
   converter: { from: "VES", mode: "have", drafts: { VES: "100.000", USDT: "100" } },
 };
+
+let activeRefresh = null;
 
 const ui = {
   refreshBtn: document.getElementById("refreshBtn"),
@@ -72,6 +81,10 @@ const ui = {
   binanceUpdated: document.getElementById("binanceUpdated"),
   binanceSparkLine: document.getElementById("binanceSparkLine"),
   binanceSparkFill: document.getElementById("binanceSparkFill"),
+  p2pStatus: document.getElementById("p2pStatus"),
+  p2pHistoryEmpty: document.getElementById("p2pHistoryEmpty"),
+  p2pHistoryTable: document.getElementById("p2pHistoryTable"),
+  p2pHistoryRows: document.getElementById("p2pHistoryRows"),
 
   calcBuy: document.getElementById("calcBuy"),
   calcSell: document.getElementById("calcSell"),
@@ -174,8 +187,8 @@ function parseLocaleNumber(value) {
   return Number.parseFloat(clean);
 }
 
-function formatRateValue(value) {
-  return isPositiveRate(value) ? numberFormatter.format(value) : "—";
+function formatRateValue(value, formatter = numberFormatter) {
+  return isPositiveRate(value) ? formatter.format(value) : "—";
 }
 
 function formatAmount(value, unit) {
@@ -268,6 +281,10 @@ function updateStatusFeedback() {
 function syncRefreshVisualState() {
   updateStatusFeedback();
   renderRateCards();
+  renderCalculator();
+  renderSpread();
+  renderDirectComparison("buy");
+  renderDirectComparison("sell");
 }
 
 function startRefreshCycle(manual) {
@@ -279,11 +296,14 @@ function startRefreshCycle(manual) {
 function applyRefreshSourceSuccess(cycleResults, key, result) {
   cycleResults[key] = result;
   markRefreshSource(key, "success");
-  applyRateValue(key, result);
+  if (key === "binance") {
+    state.p2p.reading = result;
+    saveP2pReading(result);
+  } else {
+    applyBcvRate(result);
+  }
   syncRefreshVisualState();
-  renderCalculator();
   updateLastGlobalTimestamp(getLatestRateTimestamp());
-  if (key === "binance") renderDirectComparison("buy");
 }
 
 function applyRefreshSourceError(key, error, fallbackMessage) {
@@ -293,17 +313,20 @@ function applyRefreshSourceError(key, error, fallbackMessage) {
 
 function closeRefreshCycle(cycleResults) {
   const hasClosedCycle = Boolean(cycleResults.bcv && cycleResults.binance);
-  if (hasClosedCycle && Number.isFinite(state.rates.bcv.value) && Number.isFinite(state.rates.binance.value)) {
-    pushHistoryPoint({ t: Date.now(), bcv: state.rates.bcv.value, binance: state.rates.binance.value });
-    renderPrimaryModules();
+  const buy = getP2pReferenceRate("buy");
+  if (hasClosedCycle && Number.isFinite(state.rates.bcv.value) && buy !== null) {
+    pushHistoryPoint({ t: Date.now(), bcv: state.rates.bcv.value, binance: buy });
   }
 
   state.refreshCycle.active = false;
   state.refreshCycle.manual = false;
   state.refreshCycle.partial = !hasClosedCycle;
   if (!state.refreshCycle.partial) resetRefreshCycleState();
-  updateLastGlobalTimestamp(getLatestRateTimestamp());
-  syncRefreshVisualState();
+  if (hasClosedCycle) renderPrimaryModules();
+  else {
+    updateLastGlobalTimestamp(getLatestRateTimestamp());
+    syncRefreshVisualState();
+  }
   setLoading(false);
 }
 
@@ -321,9 +344,9 @@ function buildRateTimestampText(key) {
     return `Última consulta: ${bcvSync}`;
   }
 
-  return `Última consulta: ${
-    state.rates.binance.timestamp ? timeFormatter.format(new Date(state.rates.binance.timestamp)) : "--"
-  }`;
+  const reading = state.p2p.reading;
+  if (!reading) return "Última consulta: --";
+  return `Última consulta: ${timeFormatter.format(reading.timestamp)}`;
 }
 
 function buildRateCycleText(key) {
@@ -374,9 +397,11 @@ function updateLastGlobalTimestamp(ts = null) {
 }
 
 function getLatestRateTimestamp() {
+  const p2p = state.p2p.reading;
   const latest = Math.max(
     Number.isFinite(state.rates.bcv.timestamp) ? state.rates.bcv.timestamp : 0,
-    Number.isFinite(state.rates.binance.timestamp) ? state.rates.binance.timestamp : 0,
+    isFreshP2pReading(p2p) ? p2p.timestamp : 0,
+    state.direct.reading?.timestamp ?? 0,
   );
   return latest > 0 ? latest : null;
 }
@@ -414,15 +439,11 @@ function pushHistoryPoint(point) {
   writeHistory();
 }
 
-function getPreviousValue(key) {
-  for (let i = state.history.length - 1; i >= 0; i -= 1) {
-    const value = state.history[i][key];
-    if (Number.isFinite(value)) return value;
-  }
-  return null;
-}
 async function fetchBcvRate() {
-  const response = await fetch("/api/bcv-rate", { cache: "no-store" });
+  const response = await fetch("/api/bcv-rate", {
+    cache: "no-store",
+    signal: AbortSignal.timeout(20_000),
+  });
   if (!response.ok) throw new Error(`BCV API no disponible (${response.status})`);
   const data = await response.json();
   const value = Number.parseFloat(data?.value);
@@ -439,30 +460,30 @@ async function fetchBcvRate() {
   return { value, timestamp, sourceTimestamp, sourceLabel, changeAbs: null, changePct: null };
 }
 
-async function fetchBinanceRate() {
-  const response = await fetch("/api/binance-p2p", { cache: "no-store" });
+async function fetchP2pRates() {
+  const response = await fetch("/api/binance-p2p?tradeType=BOTH", {
+    cache: "no-store",
+    signal: AbortSignal.timeout(20_000),
+  });
   if (!response.ok) {
-    throw new Error(`Binance API no disponible (${response.status})`);
+    throw new Error(`Binance P2P no disponible (${response.status})`);
   }
 
   const data = await response.json();
-  const value = Number.parseFloat(data?.value);
-  if (!Number.isFinite(value)) {
-    throw new Error("Binance API retornó un valor inválido");
+  const reading = parseMarketReading(data);
+  if (data?.method !== "quote-price" || data?.source !== "Binance P2P API" || !isFreshP2pReading(reading)) {
+    throw new Error("Binance P2P no devolvió una cotización vigente");
   }
 
-  const timestamp = Number.isFinite(Number(data?.timestamp))
-    ? Number(data.timestamp)
-    : Date.now();
-
-  return { value, timestamp, changeAbs: null, changePct: null };
+  const previous = state.p2p.reading;
+  return previous?.timestamp > reading.timestamp ? previous : reading;
 }
 
 function isPositiveRate(value) {
   return Number.isFinite(value) && value > 0;
 }
 
-function parseDirectReading(payload) {
+function parseMarketReading(payload) {
   const timestamp = payload?.timestamp;
   if (!Number.isSafeInteger(timestamp) || timestamp <= 0 || !Number.isFinite(new Date(timestamp).getTime())) {
     return null;
@@ -472,17 +493,17 @@ function parseDirectReading(payload) {
   return buy === null && sell === null ? null : { timestamp, buy, sell };
 }
 
-function latestDirectReadings(readings) {
+function latestMarketReadings(readings) {
   const byTimestamp = new Map(readings.map((reading) => [reading.timestamp, reading]));
   return Array.from(byTimestamp.values())
     .sort((a, b) => a.timestamp - b.timestamp)
-    .slice(-DIRECT_HISTORY_LIMIT);
+    .slice(-MARKET_HISTORY_LIMIT);
 }
 
-function readDirectHistory() {
+function readMarketHistory(storageKey) {
   try {
-    const stored = JSON.parse(localStorage.getItem(DIRECT_HISTORY_KEY) || "[]");
-    return Array.isArray(stored) ? latestDirectReadings(stored.map(parseDirectReading).filter(Boolean)) : [];
+    const stored = JSON.parse(localStorage.getItem(storageKey) || "[]");
+    return Array.isArray(stored) ? latestMarketReadings(stored.map(parseMarketReading).filter(Boolean)) : [];
   } catch {
     return [];
   }
@@ -497,11 +518,14 @@ function formatSignedPercent(percent) {
   return `${percent > 0 ? "+" : ""}${numberFormatter.format(percent)} %`;
 }
 
+function isFreshP2pReading(reading) {
+  const age = Date.now() - reading?.timestamp;
+  return age >= -5000 && age <= P2P_MAX_AGE_MS;
+}
+
 function getP2pReferenceRate(side) {
-  const p2p = side === "buy" ? state.rates.binance : state.direct.p2pSell;
-  return p2p && isPositiveRate(p2p.value) && Date.now() - p2p.timestamp <= 2 * DIRECT_REFRESH_INTERVAL_MS
-    ? p2p.value
-    : null;
+  const reading = state.p2p.reading;
+  return isFreshP2pReading(reading) ? reading[side] : null;
 }
 
 function renderDirectComparison(side) {
@@ -559,6 +583,23 @@ function renderDirectHistory() {
   ).join("");
 }
 
+function renderP2pHistory() {
+  const history = state.p2p.history;
+  ui.p2pHistoryEmpty.classList.toggle("hidden", history.length > 0);
+  ui.p2pHistoryTable.classList.toggle("hidden", history.length === 0);
+  ui.p2pHistoryRows.innerHTML = [...history].reverse().map(({ timestamp, buy, sell }) =>
+    `<tr><td><time datetime="${new Date(timestamp).toISOString()}">${timeFormatter.format(timestamp)}</time></td><td>${formatRateValue(buy, p2pFormatter)}</td><td>${formatRateValue(sell, p2pFormatter)}</td></tr>`,
+  ).join("");
+}
+
+function saveP2pReading(reading) {
+  const previous = state.p2p.history.at(-1);
+  if (previous && (reading.timestamp <= previous.timestamp || (reading.buy === previous.buy && reading.sell === previous.sell))) return;
+  state.p2p.history = latestMarketReadings([...readMarketHistory(P2P_HISTORY_KEY), ...state.p2p.history, reading]);
+  writeLocalStorage(P2P_HISTORY_KEY, JSON.stringify(state.p2p.history));
+  renderP2pHistory();
+}
+
 async function fetchComparisonData(url) {
   try {
     const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(20_000) });
@@ -569,60 +610,55 @@ async function fetchComparisonData(url) {
 }
 
 async function refreshBalanceRates() {
-  const reading = parseDirectReading(await fetchComparisonData("/api/binance-direct"));
+  const reading = parseMarketReading(await fetchComparisonData("/api/binance-direct"));
   state.direct.reading = reading;
   if (reading) {
-    state.direct.history = latestDirectReadings([...readDirectHistory(), ...state.direct.history, reading]);
+    state.direct.history = latestMarketReadings([...readMarketHistory(DIRECT_HISTORY_KEY), ...state.direct.history, reading]);
     writeLocalStorage(DIRECT_HISTORY_KEY, JSON.stringify(state.direct.history));
     renderDirectHistory();
   }
   renderDirectRates();
-}
-
-async function refreshP2pSellReference() {
-  const rate = await fetchComparisonData("/api/binance-p2p?tradeType=SELL");
-  state.direct.p2pSell = rate?.tradeType === "SELL" ? rate : null;
-  ui.binanceSellRate.textContent = formatRateValue(getP2pReferenceRate("sell"));
-  renderDirectComparison("sell");
-  if (state.converter.from === "USDT") renderCalculator();
+  updateLastGlobalTimestamp(getLatestRateTimestamp());
 }
 
 async function updateDirectRates() {
   if (state.direct.loading) return;
   state.direct.loading = true;
   try {
-    await Promise.all([refreshBalanceRates(), refreshP2pSellReference()]);
+    await refreshBalanceRates();
   } finally {
     state.direct.loading = false;
   }
 }
 
-function computeChange(current, key) {
-  const prev = getPreviousValue(key);
-  if (!Number.isFinite(prev) || prev === 0) return { changeAbs: null, changePct: null };
-  const changeAbs = current - prev;
-  const changePct = (changeAbs / prev) * 100;
+function computeChange(current, previous) {
+  if (!Number.isFinite(current) || !Number.isFinite(previous) || previous === 0) {
+    return { changeAbs: null, changePct: null };
+  }
+  const changeAbs = current - previous;
+  const changePct = (changeAbs / previous) * 100;
   return { changeAbs, changePct };
 }
 
-function applyRateValue(key, incoming) {
+function applyBcvRate(incoming) {
   const current = Number.parseFloat(incoming.value);
   if (!Number.isFinite(current)) return;
-  const fallback = computeChange(current, key);
+  const bcv = state.rates.bcv;
+  const fallback = computeChange(current, state.history.at(-1)?.bcv);
 
-  state.rates[key].value = current;
-  state.rates[key].timestamp = incoming.timestamp || Date.now();
-  state.rates[key].sourceTimestamp = Number.isFinite(Number(incoming.sourceTimestamp))
+  bcv.value = current;
+  bcv.timestamp = incoming.timestamp || Date.now();
+  bcv.sourceTimestamp = Number.isFinite(Number(incoming.sourceTimestamp))
     ? Number(incoming.sourceTimestamp)
     : null;
-  state.rates[key].sourceLabel = typeof incoming.sourceLabel === "string" && incoming.sourceLabel.trim()
+  bcv.sourceLabel = typeof incoming.sourceLabel === "string" && incoming.sourceLabel.trim()
     ? incoming.sourceLabel.trim()
     : null;
-  state.rates[key].changeAbs = Number.isFinite(incoming.changeAbs) ? incoming.changeAbs : fallback.changeAbs;
-  state.rates[key].changePct = Number.isFinite(incoming.changePct) ? incoming.changePct : fallback.changePct;
+  bcv.changeAbs = Number.isFinite(incoming.changeAbs) ? incoming.changeAbs : fallback.changeAbs;
+  bcv.changePct = Number.isFinite(incoming.changePct) ? incoming.changePct : fallback.changePct;
 }
 
-function updateChangeNode(node, changeAbs, changePct) {
+function updateChangeNode(node, changeAbs, changePct, formatter = numberFormatter) {
   node.classList.remove("positive", "negative", "neutral");
 
   if (!Number.isFinite(changeAbs) || !Number.isFinite(changePct)) {
@@ -633,7 +669,7 @@ function updateChangeNode(node, changeAbs, changePct) {
 
   const isPos = changeAbs >= 0;
   const arrow = isPos ? "\u25B2" : "\u25BC";
-  node.textContent = `${arrow} ${numberFormatter.format(Math.abs(changeAbs))} Bs (${numberFormatter.format(Math.abs(changePct))}%)`;
+  node.textContent = `${arrow} ${formatter.format(Math.abs(changeAbs))} Bs (${numberFormatter.format(Math.abs(changePct))}%)`;
   node.classList.add(isPos ? "positive" : "negative");
 }
 
@@ -676,11 +712,27 @@ function buildSparkline(values, width = 240, height = 70, pad = 4) {
 }
 
 function renderRateCards() {
+  const buy = getP2pReferenceRate("buy");
+  const sell = getP2pReferenceRate("sell");
   ui.bcvRate.textContent = formatRateValue(state.rates.bcv.value);
-  ui.binanceRate.textContent = formatRateValue(state.rates.binance.value);
-  ui.binanceSellRate.textContent = formatRateValue(getP2pReferenceRate("sell"));
+  ui.binanceRate.textContent = formatRateValue(buy, p2pFormatter);
+  ui.binanceSellRate.textContent = formatRateValue(sell, p2pFormatter);
   updateChangeNode(ui.bcvChange, state.rates.bcv.changeAbs, state.rates.bcv.changePct);
-  updateChangeNode(ui.binanceChange, state.rates.binance.changeAbs, state.rates.binance.changePct);
+
+  const p2pTimestamp = state.p2p.history.at(-1)?.timestamp;
+  const previousBuy = state.p2p.history.findLast((entry) =>
+    entry.timestamp < p2pTimestamp && entry.buy !== null)?.buy;
+  const { changeAbs, changePct } = computeChange(buy, previousBuy);
+  updateChangeNode(ui.binanceChange, changeAbs, changePct, p2pFormatter);
+
+  let p2pStatus = "";
+  if (state.p2p.reading) {
+    if (!isFreshP2pReading(state.p2p.reading)) p2pStatus = "Cotización P2P vencida.";
+    else if (buy === null) p2pStatus = "Compra P2P sin cotización.";
+    else if (sell === null) p2pStatus = "Venta P2P sin cotización.";
+  }
+  ui.p2pStatus.textContent = p2pStatus;
+  ui.p2pStatus.classList.toggle("hidden", !p2pStatus);
 
   const bcvCycleText = buildRateCycleText("bcv");
   const binanceCycleText = buildRateCycleText("binance");
@@ -695,7 +747,7 @@ function renderRateCards() {
 
   const sparkSource = downsample(getSparklineHistory(), 50);
   const bcvSpark = buildSparkline(sparkSource.map((p) => p.bcv));
-  const binanceSpark = buildSparkline(sparkSource.map((p) => p.binance));
+  const binanceSpark = buildSparkline(state.p2p.history.filter((entry) => entry.buy !== null).map((entry) => entry.buy));
   ui.bcvSparkLine.setAttribute("points", bcvSpark.line);
   ui.bcvSparkFill.setAttribute("d", bcvSpark.fill);
   ui.binanceSparkLine.setAttribute("points", binanceSpark.line);
@@ -703,15 +755,13 @@ function renderRateCards() {
 }
 
 function renderPrimaryModules() {
-  renderRateCards();
-  renderCalculator();
-  renderSpread();
+  syncRefreshVisualState();
   updateLastGlobalTimestamp(getLatestRateTimestamp());
 }
 
 function renderSpread() {
   const bcv = state.rates.bcv.value;
-  const binance = state.rates.binance.value;
+  const binance = getP2pReferenceRate("buy");
   if (!isPositiveRate(bcv) || !isPositiveRate(binance)) {
     ui.spreadAmount.textContent = "";
     ui.spreadPct.textContent = "—";
@@ -799,8 +849,9 @@ function renderConverterResult(source, { amount, result, rate, inputInUsdt, targ
   elements.fixed.textContent = isPositiveRate(amount) ? `${fixedFormatter.format(amount)} ${fixedUnit}` : "—";
   elements.calculatedLabel.textContent = target ? "Entregas" : "Recibes";
   elements.calculated.textContent = formatAmount(result, inputInUsdt ? "Bs" : usdUnit);
+  const rateFormatter = source === "binance" ? p2pFormatter : numberFormatter;
   elements.rate.textContent = isPositiveRate(rate)
-    ? `${formatRateValue(rate)} Bs/${usdUnit}${source === "direct" ? " · Tasa efectiva" : ""}`
+    ? `${formatRateValue(rate, rateFormatter)} Bs/${usdUnit}${source === "direct" ? " · Tasa efectiva" : ""}`
     : "";
 }
 
@@ -897,39 +948,31 @@ function setConverterOptions({ from = state.converter.from, mode = state.convert
   renderCalculator();
 }
 
+function refreshSource(cycle, key, fetchRates, fallbackMessage) {
+  if (cycle.pending.has(key)) return;
+  cycle.pending.add(key);
+  cycle.results[key] = null;
+  markRefreshSource(key, "pending");
+
+  fetchRates()
+    .then((result) => applyRefreshSourceSuccess(cycle.results, key, result))
+    .catch((error) => applyRefreshSourceError(key, error, fallbackMessage))
+    .finally(() => {
+      cycle.pending.delete(key);
+      if (cycle.pending.size !== 0) return;
+      activeRefresh = null;
+      closeRefreshCycle(cycle.results);
+    });
+}
+
 async function updateData({ manual = false } = {}) {
-  if (state.isLoading) return;
-  startRefreshCycle(manual);
-  const cycleResults = { bcv: null, binance: null };
-  let completed = 0;
-
-  const handleSuccess = (key, result) => {
-    applyRefreshSourceSuccess(cycleResults, key, result);
-  };
-
-  const finalize = () => {
-    completed += 1;
-    if (completed < 2) return;
-    closeRefreshCycle(cycleResults);
-  };
-
-  fetchBcvRate()
-    .then((result) => {
-      handleSuccess("bcv", result);
-    })
-    .catch((error) => {
-      applyRefreshSourceError("bcv", error, "BCV sin respuesta");
-    })
-    .finally(finalize);
-
-  fetchBinanceRate()
-    .then((result) => {
-      handleSuccess("binance", result);
-    })
-    .catch((error) => {
-      applyRefreshSourceError("binance", error, "Binance sin respuesta");
-    })
-    .finally(finalize);
+  if (activeRefresh && manual) return;
+  if (!activeRefresh) {
+    activeRefresh = { pending: new Set(), results: {} };
+    startRefreshCycle(manual);
+  }
+  refreshSource(activeRefresh, "bcv", fetchBcvRate, "BCV sin respuesta");
+  refreshSource(activeRefresh, "binance", fetchP2pRates, "Binance P2P sin respuesta");
 }
 
 function bindEvents() {
@@ -950,11 +993,13 @@ function bindEvents() {
 async function init() {
   bindEvents();
   state.history = readHistory();
+  state.p2p.history = readMarketHistory(P2P_HISTORY_KEY);
+  renderP2pHistory();
   ui.amountInput.value = state.converter.drafts[converterInputUnit()];
   renderPresets();
   renderPrimaryModules();
 
-  state.direct.history = readDirectHistory();
+  state.direct.history = readMarketHistory(DIRECT_HISTORY_KEY);
   renderDirectHistory();
   void updateData();
   void updateDirectRates();

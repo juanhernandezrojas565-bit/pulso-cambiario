@@ -4,7 +4,7 @@ import test from "node:test";
 import { createHarness, flushAsyncWork, wrapFunction } from "./helpers/pulso-app-harness.mjs";
 
 const BCV_URL = "/api/bcv-rate";
-const BINANCE_URL = "/api/binance-p2p";
+const BINANCE_URL = "/api/binance-p2p?tradeType=BOTH";
 
 function createSuccessfulPayloads() {
   return {
@@ -15,8 +15,11 @@ function createSuccessfulPayloads() {
       sourceLabel: "09/03/2026 08:00 AM",
     },
     binance: {
-      value: 38.12,
-      timestamp: 1_710_000_000_500,
+      buy: 38.12,
+      sell: 39.2,
+      timestamp: Date.now() - 20_000,
+      source: "Binance P2P API",
+      method: "quote-price",
     },
   };
 }
@@ -24,9 +27,7 @@ function createSuccessfulPayloads() {
 function seedConverterRates(app) {
   const timestamp = Date.now();
   app.state.rates.bcv.value = 36.5;
-  app.state.rates.binance.value = 38.12;
-  app.state.rates.binance.timestamp = timestamp;
-  app.state.direct.p2pSell = { value: 39.2, timestamp, tradeType: "SELL" };
+  app.state.p2p.reading = { ...createSuccessfulPayloads().binance, timestamp };
 }
 
 test("BCV primero y Binance despues: actualiza tarjetas individuales sin guardar una lectura hasta cerrar el ciclo", async () => {
@@ -42,7 +43,7 @@ test("BCV primero y Binance despues: actualiza tarjetas individuales sin guardar
   await flushAsyncWork();
 
   assert.equal(app.state.rates.bcv.value, 36.5);
-  assert.equal(app.state.rates.binance.value, null);
+  assert.equal(app.state.p2p.reading, null);
   assert.equal(app.ui.bcvRate.textContent, "36,50");
   assert.equal(app.ui.binanceRate.textContent, "—");
   assert.match(app.ui.bcvUpdated.textContent, /Fecha valor:/);
@@ -57,7 +58,7 @@ test("BCV primero y Binance despues: actualiza tarjetas individuales sin guardar
   await updatePromise;
   await flushAsyncWork();
 
-  assert.equal(app.state.rates.binance.value, 38.12);
+  assert.equal(app.state.p2p.reading.buy, 38.12);
   assert.equal(app.ui.binanceRate.textContent, "38,12");
   assert.match(app.ui.bcvUpdated.textContent, /Fecha valor:/);
   assert.match(app.ui.binanceUpdated.textContent, /Última consulta:/);
@@ -80,7 +81,7 @@ test("Binance primero y BCV despues: mantiene el mismo cierre seguro de ciclo", 
   await flushAsyncWork();
 
   assert.equal(app.state.rates.bcv.value, null);
-  assert.equal(app.state.rates.binance.value, 38.12);
+  assert.equal(app.state.p2p.reading.buy, 38.12);
   assert.equal(app.ui.bcvRate.textContent, "—");
   assert.equal(app.ui.binanceRate.textContent, "38,12");
   assert.equal(app.ui.bcvUpdated.textContent, "Última consulta: --");
@@ -119,7 +120,7 @@ test("Si una fuente falla y la otra responde, mantiene actualizacion parcial seg
   await flushAsyncWork();
 
   assert.equal(app.state.rates.bcv.value, 36.5);
-  assert.equal(app.state.rates.binance.value, null);
+  assert.equal(app.state.p2p.reading, null);
   assert.equal(app.ui.bcvRate.textContent, "36,50");
   assert.equal(app.ui.binanceRate.textContent, "—");
   assert.match(app.ui.bcvUpdated.textContent, /Actualizado en la última consulta\./);
@@ -129,7 +130,7 @@ test("Si una fuente falla y la otra responde, mantiene actualizacion parcial seg
   assert.equal(primaryModulesSpy.callCount, 0);
   assert.equal(app.state.history.length, 0);
   assert.match(app.ui.statusMessage.textContent, /Actualización parcial ·/);
-  assert.match(app.ui.statusMessage.textContent, /Binance API no disponible \(502\)/);
+  assert.match(app.ui.statusMessage.textContent, /Binance P2P no disponible \(502\)/);
   assert.equal(app.ui.statusMessage.classList.contains("hidden"), false);
   assert.equal(app.ui.statusMessage.classList.contains("is-warning"), true);
 });
@@ -192,7 +193,7 @@ test("Polling automatico sano no muestra estados de progreso en footers durante 
 
   fetchController.resolveJson(BINANCE_URL, {
     ...payloads.binance,
-    value: 38.4,
+    buy: 38.4,
     timestamp: payloads.binance.timestamp + 10_000,
   });
   await secondCycle;
@@ -211,7 +212,7 @@ test("El polling automatico no se solapa con un ciclo activo", async () => {
   await app.init();
 
   assert.deepEqual(fetchController.calls.map(({ url }) => url), [
-    BCV_URL, BINANCE_URL, "/api/binance-direct", "/api/binance-p2p?tradeType=SELL",
+    BCV_URL, BINANCE_URL, "/api/binance-direct",
   ]);
   assert.equal(intervals.length, 2);
   assert.equal(intervals[0].delay, app.getUpdateIntervalMs());
@@ -220,8 +221,40 @@ test("El polling automatico no se solapa con un ciclo activo", async () => {
   intervals[0].callback();
   await flushAsyncWork();
 
-  assert.equal(fetchController.calls.length, 4);
+  assert.equal(fetchController.calls.length, 3);
   assert.equal(app.state.isLoading, true);
+});
+
+test("P2P refleja cambios de compra y venta mientras el BCV sigue en consulta", async () => {
+  const { app, fetchController, intervals } = createHarness();
+  const payloads = createSuccessfulPayloads();
+  await app.init();
+
+  fetchController.resolveJson(BINANCE_URL, { ...payloads.binance, buy: 38.121 });
+  await flushAsyncWork();
+  assert.equal(app.ui.binanceRate.textContent, "38,121");
+  assert.equal(app.ui.binanceSellRate.textContent, "39,20");
+  assert.equal(app.ui.converterResults.binance.rate.textContent, "38,121 Bs/USDT");
+
+  intervals[0].callback();
+  assert.equal(fetchController.calls.filter(({ url }) => url === BCV_URL).length, 1);
+  assert.equal(fetchController.calls.filter(({ url }) => url === BINANCE_URL).length, 2);
+  fetchController.resolveJson(BINANCE_URL, {
+    ...payloads.binance,
+    buy: 38.121,
+    sell: 39.203,
+    timestamp: payloads.binance.timestamp + 5000,
+  });
+  await flushAsyncWork();
+  assert.equal(app.ui.binanceRate.textContent, "38,121");
+  assert.equal(app.ui.binanceSellRate.textContent, "39,203");
+  assert.match(app.ui.p2pHistoryRows.innerHTML, /<td>38,121<\/td><td>39,203<\/td>/);
+  assert.equal(app.state.p2p.history.length, 2);
+
+  fetchController.resolveJson(BCV_URL, payloads.bcv);
+  await flushAsyncWork();
+  assert.equal(app.ui.bcvRate.textContent, "36,50");
+  assert.equal(app.state.isLoading, false);
 });
 
 test("Convertidor: preset Bs 5.000 en VES -> USDT se interpreta como cinco mil y no como cinco", () => {
@@ -456,19 +489,18 @@ test("Un cargo P2P inválido o mayor al importe disponible solo afecta el cálcu
   assert.equal(app.ui.converterResults.bcv.calculated.textContent, "27,40 USD");
 });
 
-test("La venta P2P se muestra al recibir su propia cotización y no sustituye la compra", async () => {
+test("Una lectura parcial P2P conserva la compra cuando falta la venta y la recupera en otra consulta", async () => {
   const { app, fetchController } = createHarness();
-  const sellUrl = `${BINANCE_URL}?tradeType=SELL`;
-  const refreshSell = app.getFunction("refreshP2pSellReference");
-  seedConverterRates(app);
+  const payloads = createSuccessfulPayloads();
   app.state.direct.reading = { buy: 39.4, sell: 40, timestamp: Date.now() };
   app.state.converter.from = "USDT";
   app.ui.amountInput.value = "50";
-  app.getFunction("renderRateCards")();
 
-  const partial = refreshSell();
-  fetchController.resolveJson(sellUrl, { value: 38.12, timestamp: Date.now(), tradeType: "BUY" });
+  const partial = app.updateData();
+  fetchController.resolveJson(BCV_URL, payloads.bcv);
+  fetchController.resolveJson(BINANCE_URL, { ...payloads.binance, sell: null });
   await partial;
+  await flushAsyncWork();
 
   assert.equal(app.ui.converterResults.bcv.calculated.textContent, "1.825,00 Bs");
   assert.equal(app.ui.binanceRate.textContent, "38,12");
@@ -476,14 +508,20 @@ test("La venta P2P se muestra al recibir su propia cotización y no sustituye la
   assert.equal(app.ui.converterResults.binance.calculated.textContent, "—");
   assert.equal(app.ui.converterResults.direct.calculated.textContent, "1.994,00 Bs");
   assert.equal(app.ui.calcComparison.classList.contains("hidden"), true);
+  assert.equal(app.ui.p2pStatus.textContent, "Venta P2P sin cotización.");
+  assert.equal(app.state.p2p.history.length, 1);
 
-  const updated = refreshSell();
-  fetchController.resolveJson(sellUrl, { value: 39.2, timestamp: Date.now(), tradeType: "SELL" });
+  const updated = app.updateData();
+  fetchController.resolveJson(BCV_URL, payloads.bcv);
+  fetchController.resolveJson(BINANCE_URL, { ...payloads.binance, timestamp: payloads.binance.timestamp + 10_000 });
   await updated;
+  await flushAsyncWork();
 
   assert.equal(app.ui.binanceRate.textContent, "38,12");
   assert.equal(app.ui.binanceSellRate.textContent, "39,20");
   assert.equal(app.ui.converterResults.binance.calculated.textContent, "1.960,00 Bs");
+  assert.equal(app.ui.p2pStatus.classList.contains("hidden"), true);
+  assert.equal(app.state.p2p.history.length, 2);
 });
 
 test("El tablero arranca y vuelve a consultar tasas si el almacenamiento está bloqueado", async () => {
@@ -503,9 +541,42 @@ test("El tablero arranca y vuelve a consultar tasas si el almacenamiento está b
   assert.equal(app.state.history.length, 1);
   assert.equal(app.state.isLoading, false);
   intervals[0].callback();
-  assert.equal(fetchController.calls.length, 6);
+  assert.equal(fetchController.calls.length, 5);
   fetchController.resolveJson(BCV_URL, payloads.bcv);
   fetchController.resolveJson(BINANCE_URL, payloads.binance);
   await flushAsyncWork();
   assert.equal(app.state.isLoading, false);
+});
+
+test("El historial guarda cambios P2P y una cotización antigua vence sin sustituirla con Balance VES", async (t) => {
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  const { app, fetchController } = createHarness();
+  const payloads = createSuccessfulPayloads();
+  app.state.direct.reading = { buy: 39.4, sell: 40, timestamp: now };
+  app.ui.amountInput.value = "1.000";
+
+  for (const timestamp of [payloads.binance.timestamp, payloads.binance.timestamp, payloads.binance.timestamp + 5000]) {
+    await app.updateData();
+    fetchController.resolveJson(BCV_URL, payloads.bcv);
+    fetchController.resolveJson(BINANCE_URL, { ...payloads.binance, timestamp });
+    await flushAsyncWork();
+  }
+  assert.equal(app.state.p2p.history.length, 1);
+  assert.equal(app.ui.converterResults.binance.calculated.textContent, "26,23 USDT");
+  assert.match(app.ui.p2pHistoryRows.innerHTML, /<td>38,12<\/td><td>39,20<\/td>/);
+
+  now += 120_001;
+  await app.updateData();
+  fetchController.resolveJson(BCV_URL, payloads.bcv);
+  fetchController.resolveJson(BINANCE_URL, payloads.binance);
+  await flushAsyncWork();
+
+  assert.equal(app.ui.p2pStatus.textContent, "Cotización P2P vencida.");
+  assert.equal(app.ui.binanceRate.textContent, "—");
+  assert.equal(app.ui.binanceSellRate.textContent, "—");
+  assert.equal(app.ui.spreadPct.textContent, "—");
+  assert.equal(app.ui.converterResults.binance.calculated.textContent, "—");
+  assert.equal(app.ui.converterResults.direct.calculated.textContent, "25,00 USDT");
+  assert.equal(app.state.p2p.history.length, 1);
 });

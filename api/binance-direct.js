@@ -13,6 +13,7 @@ async function fetchBalanceRate(side) {
 
   const response = await fetch(url, {
     headers: { Accept: "application/json", "Accept-Language": "es-VE,es;q=0.9" },
+    cache: "no-store",
     signal: AbortSignal.timeout(12000),
   });
   if (!response.ok) return null;
@@ -46,7 +47,7 @@ module.exports = async function handler(req, res) {
   }
 
   if (buy !== null && sell !== null) {
-    res.setHeader("Vercel-CDN-Cache-Control", "public, s-maxage=30");
+    res.setHeader("Vercel-CDN-Cache-Control", "public, s-maxage=5");
   }
   return res.status(200).json({ buy, sell, timestamp: Date.now() });
 };

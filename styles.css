@@ -386,7 +386,8 @@ details > summary:hover { color: var(--jade); }
 
 .disclosure-icon { width: 25px; height: 25px; font-size: .93rem; color: #245d4c; }
 .disclosure-icon .icon { stroke-width: 2.25; }
-.direct-history:not([open]) .disclosure-icon .icon { transform: rotate(-90deg); }
+:is(.p2p-history, .direct-history):not([open]) .disclosure-icon .icon { transform: rotate(-90deg); }
+.p2p-history { margin-bottom: 8px; }
 .calc-fees[open] .disclosure-icon .icon, .quiet-details[open] > summary .icon { transform: rotate(180deg); }
 
 .details-content { padding: 0 12px 12px; min-width: 0; }
