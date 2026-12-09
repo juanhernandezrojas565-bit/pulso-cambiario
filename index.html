@@ -7,7 +7,7 @@
   <meta name="description" content="Compara el BCV oficial, Binance P2P y Binance Directo en Venezuela. Calcula tu compra o venta de USDT con los cargos incluidos." />
   <title>Pulso Cambiario | Tasas y convertidor</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23d2ebdf'/%3E%3Cpath d='M3 12.6h4l2.2-6.1 4.1 12.8 2.4-6.6H21' fill='none' stroke='%23076b57' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="styles.css?v=20261209-8" />
+  <link rel="stylesheet" href="styles.css?v=20261209-9" />
   <link rel="preload" href="assets/plus-jakarta-sans.woff2" as="font" type="font/woff2" crossorigin />
 </head>
 <body>
@@ -57,7 +57,7 @@
               </svg>
             </div>
             <div>
-              <p class="source-name">Binance P2P · Compra</p>
+              <p class="source-name">Binance P2P · API oficial</p>
               <p id="binanceUpdated" class="small-text"></p>
               <p id="binanceChange" class="rate-change"></p>
               <svg class="sparkline" viewBox="0 0 240 70" preserveAspectRatio="none" role="img" aria-label="Tendencia de la compra en Binance P2P">
@@ -111,8 +111,26 @@
               </tr>
             </tbody>
           </table>
+          <p id="p2pStatus" class="direct-status hidden" role="status"></p>
           <p id="directStatus" class="direct-status hidden" role="status"></p>
         </div>
+
+        <details class="glass-details p2p-history">
+          <summary>
+            <span class="disclosure-icon"><svg class="icon" aria-hidden="true"><use href="#icon-chevron" /></svg></span>
+            Historial de Binance P2P
+          </summary>
+          <div class="details-content">
+            <p id="p2pHistoryEmpty" class="small-text">Aún no hay lecturas guardadas.</p>
+            <div id="p2pHistoryTable" class="history-scroll hidden">
+              <table class="history-table">
+                <caption>Hasta 30 cotizaciones con cambios · Bs/USDT</caption>
+                <thead><tr><th scope="col">Consulta</th><th scope="col">Compra</th><th scope="col">Venta</th></tr></thead>
+                <tbody id="p2pHistoryRows"></tbody>
+              </table>
+            </div>
+          </div>
+        </details>
 
         <details class="glass-details direct-history">
           <summary>
@@ -238,6 +256,6 @@
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
   </script>
   <script defer src="/_vercel/insights/script.js"></script>
-  <script src="app.js?v=20261209-7" defer></script>
+  <script src="app.js?v=20261209-9" defer></script>
 </body>
 </html>

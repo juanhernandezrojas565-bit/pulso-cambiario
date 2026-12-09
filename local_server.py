@@ -6,36 +6,25 @@ import math
 import os
 import re
 import socket
-import statistics
 import time
 from concurrent.futures import ThreadPoolExecutor
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from threading import Lock
 from typing import Optional
 from urllib.error import URLError
 from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 
-BINANCE_ENDPOINT = "https://p2p.binance.com/bapi/c2c/v2/friendly/c2c/adv/search"
+P2P_QUOTE_URL = "https://www.binance.com/bapi/c2c/v1/public/c2c/agent/quote-price"
+P2P_CACHE_SECONDS = 3
+P2P_SOURCE = "Binance P2P API"
+P2P_METHOD = "quote-price"
 BINANCE_BALANCE_ENDPOINT = "https://www.binance.com/bapi/fiat/v1/public/fiatpayment/agent/get-buy-and-sell-payment-methods"
 BCV_ENDPOINT = "https://ve.dolarapi.com/v1/dolares/oficial"
 BCV_WEB_URL = "https://www.bcv.org.ve/"
-
-
-def _post_json(url: str, payload: dict, timeout: float = 15.0) -> dict:
-  body = json.dumps(payload).encode("utf-8")
-  req = Request(
-    url=url,
-    data=body,
-    headers={
-      "Content-Type": "application/json",
-      "Accept": "application/json",
-      "User-Agent": "PulsoCambiario/1.0",
-    },
-    method="POST",
-  )
-  with urlopen(req, timeout=timeout) as response:
-    return json.loads(response.read().decode("utf-8"))
+p2p_cache_lock = Lock()
+p2p_cache = None
 
 
 def _get_json(url: str, timeout: float = 15.0) -> dict:
@@ -169,47 +158,43 @@ def fetch_bcv_official_rate() -> dict:
   }
 
 
-def fetch_binance_ves_price(trade_type: str = "BUY") -> dict:
-  payload = {
-    "asset": "USDT",
-    "fiat": "VES",
-    "merchantCheck": False,
-    "page": 1,
-    "payTypes": [],
-    "publisherType": "merchant",
-    "rows": 20,
-    "tradeType": trade_type,
-  }
-  raw = _post_json(BINANCE_ENDPOINT, payload)
-  data = raw.get("data") or []
-  prices = []
+def _read_p2p_side(trade_type: str):
+  query = urlencode({"fiat": "VES", "asset": "USDT", "tradeType": trade_type})
+  try:
+    raw = _get_json(f"{P2P_QUOTE_URL}?{query}", timeout=12.0)
+    quote = raw.get("data") if isinstance(raw, dict) else None
+    if not isinstance(quote, dict) or raw.get("success") is not True or raw.get("code") != "000000":
+      raise ValueError("Binance P2P devolvió una respuesta inválida")
+    if quote.get("fiat") != "VES" or quote.get("asset") != "USDT":
+      raise ValueError("Binance P2P devolvió una respuesta inválida")
 
-  for item in data:
-    adv = item.get("adv") or {}
-    advertiser = item.get("advertiser") or {}
-    price = _safe_float(adv.get("price"))
-    finish_rate = _safe_float(advertiser.get("monthFinishRate"))
-    if price is None or price <= 0:
-      continue
-    if finish_rate is not None and finish_rate < 0.85:
-      continue
-    prices.append(price)
+    value = quote.get("price")
+    price = _safe_float(value) if type(value) in (str, int, float) else None
+    if price is None or not math.isfinite(price) or price <= 0:
+      raise ValueError("Binance P2P sin cotización de USDT/VES")
+    return price, None
+  except (OSError, ValueError) as exc:
+    return None, str(exc)
 
-  if not prices:
-    raise ValueError("Binance no devolvió anuncios válidos")
 
-  prices.sort()
-  trim = int(len(prices) * 0.15)
-  core = prices[trim:len(prices) - trim] if len(prices) >= 7 else prices
-  value = statistics.mean(core)
-
-  return {
-    "value": round(value, 3),
-    "timestamp": int(time.time() * 1000),
-    "samples": len(prices),
-    "source": "Binance P2P API",
-    "tradeType": trade_type,
-  }
+def fetch_p2p_snapshot():
+  global p2p_cache
+  with p2p_cache_lock:
+    if p2p_cache is not None and p2p_cache[0] > time.monotonic():
+      return p2p_cache[1:]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+      buy, sell = pool.map(_read_p2p_side, ("BUY", "SELL"))
+    snapshot = {
+      "buy": buy[0],
+      "sell": sell[0],
+      "samples": {"buy": int(buy[0] is not None), "sell": int(sell[0] is not None)},
+      "timestamp": int(time.time() * 1000),
+      "source": P2P_SOURCE,
+      "method": P2P_METHOD,
+    }
+    errors = {"buy": buy[1], "sell": sell[1]}
+    p2p_cache = (time.monotonic() + P2P_CACHE_SECONDS, snapshot, errors)
+    return snapshot, errors
 
 
 def _fetch_balance_rate(side: str) -> Optional[float]:
@@ -292,16 +277,30 @@ class LocalHandler(SimpleHTTPRequestHandler):
 
     if url.path == "/api/binance-p2p":
       trade_types = parse_qs(url.query, keep_blank_values=True).get("tradeType", ["BUY"])
-      if len(trade_types) != 1 or trade_types[0] not in ("BUY", "SELL"):
-        self._write_json(400, {"error": "La operación debe ser BUY o SELL"})
+      if len(trade_types) != 1 or trade_types[0] not in ("BUY", "SELL", "BOTH"):
+        self._write_json(400, {"error": "La operación debe ser BUY, SELL o BOTH"})
         return
       try:
-        result = fetch_binance_ves_price(trade_types[0])
-        self._write_json(200, result)
-      except (URLError, TimeoutError, ValueError) as exc:
-        self._write_json(502, {"error": str(exc)})
+        snapshot, errors = fetch_p2p_snapshot()
+        side = trade_types[0].lower()
+        if side == "both":
+          if snapshot["buy"] is None and snapshot["sell"] is None:
+            self._write_json(502, {"error": errors["buy"] or errors["sell"] or "Binance P2P sin cotización"})
+          else:
+            self._write_json(200, snapshot)
+        elif snapshot[side] is None:
+          self._write_json(502, {"error": errors[side] or "Binance P2P sin cotización"})
+        else:
+          self._write_json(200, {
+            "value": snapshot[side],
+            "timestamp": snapshot["timestamp"],
+            "samples": snapshot["samples"][side],
+            "source": snapshot["source"],
+            "method": snapshot["method"],
+            "tradeType": trade_types[0],
+          })
       except Exception:
-        self._write_json(500, {"error": "Error interno consultando Binance API"})
+        self._write_json(500, {"error": "Error interno consultando Binance P2P"})
       return
     super().do_GET()
 
