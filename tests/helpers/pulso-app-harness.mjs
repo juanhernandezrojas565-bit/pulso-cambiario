@@ -20,10 +20,9 @@ globalThis.__pulsoTestExports = {
       case "parseLocaleNumber": return parseLocaleNumber;
       case "renderCalculator": return renderCalculator;
       case "renderPrimaryModules": return renderPrimaryModules;
-      case "renderDeferredModules": return renderDeferredModules;
       case "renderPresets": return renderPresets;
-      case "bootstrapHistoryFromCurrent": return bootstrapHistoryFromCurrent;
-      case "updateSidebarActiveLink": return updateSidebarActiveLink;
+      case "renderRateCards": return renderRateCards;
+      case "refreshP2pSellReference": return refreshP2pSellReference;
       case "bindEvents": return bindEvents;
       default:
         throw new Error(\`Unknown function: \${name}\`);
@@ -40,17 +39,8 @@ globalThis.__pulsoTestExports = {
       case "renderPrimaryModules":
         renderPrimaryModules = value;
         return;
-      case "renderDeferredModules":
-        renderDeferredModules = value;
-        return;
       case "renderPresets":
         renderPresets = value;
-        return;
-      case "bootstrapHistoryFromCurrent":
-        bootstrapHistoryFromCurrent = value;
-        return;
-      case "updateSidebarActiveLink":
-        updateSidebarActiveLink = value;
         return;
       case "bindEvents":
         bindEvents = value;
@@ -142,10 +132,6 @@ class FakeElement {
   }
 
   scrollIntoView() {}
-
-  getContext() {
-    return {};
-  }
 }
 
 function createStorage() {
@@ -245,7 +231,6 @@ export function createFetchController() {
 export function createHarness({ storage = createStorage() } = {}) {
   const { document, elements } = createDocument();
   const fetchController = createFetchController();
-  const idleCallbacks = [];
   const timeouts = [];
   const intervals = [];
 
@@ -254,10 +239,6 @@ export function createHarness({ storage = createStorage() } = {}) {
     scrollY: 0,
     addEventListener() {},
     removeEventListener() {},
-    requestIdleCallback(callback, options) {
-      idleCallbacks.push({ callback, options });
-      return idleCallbacks.length;
-    },
     setTimeout(callback, delay = 0) {
       timeouts.push({ callback, delay });
       return timeouts.length;
@@ -291,18 +272,7 @@ export function createHarness({ storage = createStorage() } = {}) {
     localStorage: storage,
     history: { replaceState() {} },
     fetch: fetchController.fetch.bind(fetchController),
-    getComputedStyle() {
-      return {
-        getPropertyValue() {
-          return "";
-        },
-      };
-    },
-    Chart: function Chart() {
-      this.options = { plugins: { legend: { labels: {} } }, scales: { x: { ticks: {} }, y: { ticks: {} } } };
-      this.data = { labels: [], datasets: [{ data: [] }, { data: [] }] };
-      this.update = () => {};
-    },
+    AbortSignal,
   };
 
   context.globalThis = context;
@@ -313,7 +283,6 @@ export function createHarness({ storage = createStorage() } = {}) {
     app: context.__pulsoTestExports,
     elements,
     fetchController,
-    idleCallbacks,
     timeouts,
     intervals,
   };

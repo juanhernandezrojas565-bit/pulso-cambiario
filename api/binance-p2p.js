@@ -13,7 +13,7 @@ function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
   return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timeout));
 }
 
-async function fetchBinanceP2P() {
+async function fetchBinanceP2P(tradeType) {
   const payload = {
     asset: "USDT",
     fiat: "VES",
@@ -22,7 +22,7 @@ async function fetchBinanceP2P() {
     payTypes: [],
     publisherType: "merchant",
     rows: 20,
-    tradeType: "BUY",
+    tradeType,
   };
 
   const response = await fetchWithTimeout(BINANCE_ENDPOINT, {
@@ -68,7 +68,7 @@ async function fetchBinanceP2P() {
     timestamp: Date.now(),
     samples: prices.length,
     source: "Binance P2P API",
-    tradeType: "BUY",
+    tradeType,
   };
 }
 
@@ -79,8 +79,17 @@ module.exports = async function handler(req, res) {
   }
 
   res.setHeader("Cache-Control", "no-store");
+  const tradeTypes = new URL(req.url || "/", "http://localhost").searchParams.getAll("tradeType");
+  const tradeType = tradeTypes[0] ?? "BUY";
+  if (tradeTypes.length > 1 || (tradeType !== "BUY" && tradeType !== "SELL")) {
+    return res.status(400).json({ error: "La operación debe ser BUY o SELL" });
+  }
+
   try {
-    const data = await fetchBinanceP2P();
+    const data = await fetchBinanceP2P(tradeType);
+    if (tradeType === "SELL") {
+      res.setHeader("Vercel-CDN-Cache-Control", "public, s-maxage=30");
+    }
     return res.status(200).json(data);
   } catch (error) {
     return res.status(502).json({ error: error instanceof Error ? error.message : "Error Binance" });
