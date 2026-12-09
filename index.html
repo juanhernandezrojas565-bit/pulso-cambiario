@@ -3,409 +3,241 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Pulso Cambiario: monitoreo en vivo de tasa BCV oficial vs Binance P2P USDT/VES en Venezuela." />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%233b82f6'/%3E%3Cstop offset='100%25' stop-color='%23eab308'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Cpath d='M14 46h36v4H14zm4-4 5-18h5l-5 18zm12 0 3-11h5l-3 11zm10 0 2-8h5l-2 8z' fill='white'/%3E%3C/svg%3E" />
-  <title>Pulso Cambiario | BCV vs Binance P2P</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20260315-7" /></head>
+  <meta name="theme-color" content="#f5f1eb" />
+  <meta name="description" content="Compara el BCV oficial, Binance P2P y Binance Directo en Venezuela. Calcula tu compra o venta de USDT con los cargos incluidos." />
+  <title>Pulso Cambiario | Tasas y convertidor</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23d2ebdf'/%3E%3Cpath d='M3 12.6h4l2.2-6.1 4.1 12.8 2.4-6.6H21' fill='none' stroke='%23076b57' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css?v=20261209-8" />
+  <link rel="preload" href="assets/plus-jakarta-sans.woff2" as="font" type="font/woff2" crossorigin />
+</head>
 <body>
+  <svg class="icon-definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <!-- Iconos rotate-cw y chevron-down de Lucide. Licencia en assets/lucide-LICENSE.txt. -->
+    <symbol id="icon-refresh" viewBox="0 0 24 24">
+      <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8M21 3v5h-5" />
+    </symbol>
+    <symbol id="icon-chevron" viewBox="0 0 24 24">
+      <path d="m6 9 6 6 6-6" />
+    </symbol>
+  </svg>
+
   <div class="app-shell">
-    <header class="topbar panel-liquid">
-      <div class="brand-block">
-        <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" role="img" focusable="false">
-            <path d="M3 12.6h4l2.2-6.1 4.1 12.8 2.4-6.6H21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"></path>
-          </svg>
-        </div>
-        <div class="brand-copy">
-          <span class="brand-title">Pulso Cambiario</span>
-          <span class="brand-subtitle">Monitor en tiempo real</span>
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 12.6h4l2.2-6.1 4.1 12.8 2.4-6.6H21" />
+        </svg>
+        <div class="brand-text">
+          <h1>Pulso Cambiario</h1>
+          <p id="lastGlobalUpdate">Consultando tasas…</p>
         </div>
       </div>
-
-      <div class="topbar-actions">
-        <span id="lastGlobalUpdate" class="meta-pill mono">--</span>
-        <span class="online-chip"><span class="dot dot-live"></span>EN VIVO</span>
-        <div class="topbar-buttons">
-          <button id="refreshBtn" class="icon-btn" type="button" aria-label="Actualizar datos">
-            <svg id="refreshIcon" class="refresh-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M20 5v6h-6l2.2-2.2a6 6 0 1 0 1.6 5.7h2.1A8 8 0 1 1 18 7.3L20 5z"></path>
-            </svg>
-          </button>
-
-          <button id="themeToggle" class="icon-btn" type="button" aria-label="Cambiar tema">
-            <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 4a1 1 0 0 1 1 1v1.1a1 1 0 1 1-2 0V5a1 1 0 0 1 1-1zm0 12.8a4.8 4.8 0 1 1 0-9.6 4.8 4.8 0 0 1 0 9.6zm8-5.8a1 1 0 0 1 0 2h-1.1a1 1 0 1 1 0-2zM6.2 12a1 1 0 0 1-1 1H4a1 1 0 1 1 0-2h1.2a1 1 0 0 1 1 1zm10.9 5.7a1 1 0 0 1 1.4 0l.8.8a1 1 0 1 1-1.4 1.4l-.8-.8a1 1 0 0 1 0-1.4zM6.1 6.9a1 1 0 0 1 1.4 0l.8.8a1 1 0 1 1-1.4 1.4l-.8-.8a1 1 0 0 1 0-1.4zm0 12.2a1 1 0 0 1 0-1.4l.8-.8a1 1 0 0 1 1.4 1.4l-.8.8a1 1 0 0 1-1.4 0zm12.2-12.2a1 1 0 0 1 0 1.4l-.8.8a1 1 0 1 1-1.4-1.4l.8-.8a1 1 0 0 1 1.4 0z"></path>
-            </svg>
-            <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M14.8 3.3a8.8 8.8 0 1 0 5.9 15.3 8.9 8.9 0 0 1-10.9-10.9 8.7 8.7 0 0 0 5-4.4z"></path>
-            </svg>
-          </button>
-        </div>
-      </div>
+      <button id="refreshBtn" class="icon-button" type="button" aria-label="Actualizar tasas">
+        <svg id="refreshIcon" class="icon" aria-hidden="true"><use href="#icon-refresh" /></svg>
+      </button>
     </header>
 
     <main class="dashboard">
-      <div id="statusMessage" class="status-message hidden"></div>
+      <div id="statusMessage" class="status-message hidden" role="status"></div>
 
-      <section id="tablero" class="section panel-liquid market-overview">
-        <div class="overview-grid">
-          <article class="snapshot-pane snapshot-pane-bcv">
-            <div class="snapshot-top">
-              <div class="snapshot-title-wrap">
-                <p class="snapshot-label">BCV OFICIAL</p>
-                <span class="snapshot-chip">Referencia</span>
-              </div>
+      <section id="tablero" class="panel rates-panel" aria-labelledby="ratesTitle">
+        <h2 id="ratesTitle">Tasas</h2>
+
+        <details class="quiet-details source-details">
+          <summary>Fuentes <svg class="icon" aria-hidden="true"><use href="#icon-chevron" /></svg></summary>
+          <div class="source-grid">
+            <div>
+              <p class="source-name">BCV</p>
+              <p id="bcvUpdated" class="small-text"></p>
+              <p id="bcvChange" class="rate-change"></p>
+              <svg class="sparkline" viewBox="0 0 240 70" preserveAspectRatio="none" role="img" aria-label="Tendencia del BCV">
+                <defs><linearGradient id="sparkBcvFill" x2="0" y2="1"><stop stop-color="#397cbe" stop-opacity=".2" /><stop offset="1" stop-color="#397cbe" stop-opacity="0" /></linearGradient></defs>
+                <path id="bcvSparkFill" fill="url(#sparkBcvFill)" />
+                <polyline id="bcvSparkLine" fill="none" stroke="var(--bcv)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
             </div>
-
-            <div class="snapshot-main">
-              <p id="bcvRate" class="snapshot-value mono">-- Bs/USD</p>
-              <p class="snapshot-caption">Banco Central de Venezuela</p>
-              <p id="bcvChange" class="rate-change mono neutral">Sin variación confirmada</p>
+            <div>
+              <p class="source-name">Binance P2P · Compra</p>
+              <p id="binanceUpdated" class="small-text"></p>
+              <p id="binanceChange" class="rate-change"></p>
+              <svg class="sparkline" viewBox="0 0 240 70" preserveAspectRatio="none" role="img" aria-label="Tendencia de la compra en Binance P2P">
+                <defs><linearGradient id="sparkBinanceFill" x2="0" y2="1"><stop stop-color="#ba810a" stop-opacity=".2" /><stop offset="1" stop-color="#ba810a" stop-opacity="0" /></linearGradient></defs>
+                <path id="binanceSparkFill" fill="url(#sparkBinanceFill)" />
+                <polyline id="binanceSparkLine" fill="none" stroke="var(--gold)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
             </div>
+          </div>
+        </details>
 
-            <svg class="sparkline" viewBox="0 0 240 70" preserveAspectRatio="none" aria-label="Tendencia BCV 24h">
-              <defs>
-                <linearGradient id="sparkBcvFill" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0%" stop-color="rgba(59,130,246,0.18)"></stop>
-                  <stop offset="100%" stop-color="rgba(59,130,246,0)"></stop>
-                </linearGradient>
-              </defs>
-              <path id="bcvSparkFill" fill="url(#sparkBcvFill)"></path>
-              <polyline id="bcvSparkLine" fill="none" stroke="var(--bcv)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></polyline>
-            </svg>
-
-            <p id="bcvUpdated" class="snapshot-foot mono">Última actualización: --</p>
-          </article>
-
-          <div class="overview-divider" aria-hidden="true"></div>
-
-          <article class="snapshot-pane snapshot-pane-binance">
-            <div class="snapshot-top">
-              <div class="snapshot-title-wrap">
-                <p class="snapshot-label">BINANCE P2P</p>
-                <span class="snapshot-chip snapshot-chip-up">Mercado</span>
-              </div>
-            </div>
-
-            <div class="snapshot-main">
-              <p id="binanceRate" class="snapshot-value mono">-- Bs/USDT</p>
-              <p class="snapshot-caption">Mercado P2P en Binance</p>
-              <p id="binanceChange" class="rate-change mono neutral">Sin variación confirmada</p>
-            </div>
-
-            <svg class="sparkline" viewBox="0 0 240 70" preserveAspectRatio="none" aria-label="Tendencia Binance 24h">
-              <defs>
-                <linearGradient id="sparkBinanceFill" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0%" stop-color="rgba(234,179,8,0.2)"></stop>
-                  <stop offset="100%" stop-color="rgba(234,179,8,0)"></stop>
-                </linearGradient>
-              </defs>
-              <path id="binanceSparkFill" fill="url(#sparkBinanceFill)"></path>
-              <polyline id="binanceSparkLine" fill="none" stroke="var(--binance)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></polyline>
-            </svg>
-
-            <p id="binanceUpdated" class="snapshot-foot mono">Última actualización: --</p>
-          </article>
+        <div class="official-quote">
+          <div>
+            <p class="official-label">BCV oficial</p>
+            <p class="official-rate"><strong id="bcvRate">—</strong> <span>Bs/USD</span></p>
+            <p class="official-caption">Banco Central de Venezuela</p>
+          </div>
+          <div class="spread">
+            <p class="spread-label">Brecha <span>Compra P2P vs. BCV</span></p>
+            <strong id="spreadPct" class="spread-value">—</strong>
+            <span id="spreadAmount" class="spread-amount"></span>
+          </div>
         </div>
+
+        <div class="market">
+          <table class="market-table">
+            <caption class="visually-hidden">Cotizaciones de Binance en bolívares por USDT</caption>
+            <colgroup><col class="market-name" /><col /><col /></colgroup>
+            <thead>
+              <tr>
+                <th scope="col">Mercado <span class="market-unit">(Bs/USDT)</span></th>
+                <th scope="col">Compra</th>
+                <th scope="col">Venta</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="market-row-binance">
+                <th scope="row">Binance P2P</th>
+                <td id="binanceRate">—</td>
+                <td id="binanceSellRate">—</td>
+              </tr>
+              <tr class="market-row-binance">
+                <th scope="row">Binance Directo <span class="market-note">Balance VES</span></th>
+                <td id="direct-buy-rate">—</td>
+                <td id="direct-sell-rate">—</td>
+              </tr>
+              <tr class="market-row-effective">
+                <th scope="row">Directo efectivo</th>
+                <td><span id="direct-buy-effective">—</span><span class="fee-chip">Depósito 1,5 %</span></td>
+                <td><span id="direct-sell-effective">—</span><span class="fee-chip">Retiro 0,3 %</span></td>
+              </tr>
+            </tbody>
+          </table>
+          <p id="directStatus" class="direct-status hidden" role="status"></p>
+        </div>
+
+        <details class="glass-details direct-history">
+          <summary>
+            <span class="disclosure-icon"><svg class="icon" aria-hidden="true"><use href="#icon-chevron" /></svg></span>
+            Historial de Binance Directo
+          </summary>
+          <div class="details-content">
+            <p id="directUpdated" class="small-text"></p>
+            <table class="history-table">
+              <caption>Variación y comparación · compra y venta</caption>
+              <thead><tr><th scope="col">Indicador</th><th scope="col">Compra</th><th scope="col">Venta</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Variación desde la lectura anterior</th><td id="direct-buy-change">—</td><td id="direct-sell-change">—</td></tr>
+                <tr><th scope="row">Efectivo frente a P2P</th><td id="direct-buy-comparison">—</td><td id="direct-sell-comparison">—</td></tr>
+              </tbody>
+            </table>
+            <p id="directHistoryEmpty" class="small-text">Aún no hay lecturas guardadas.</p>
+            <div id="directHistoryTable" class="history-scroll hidden">
+              <table class="history-table">
+                <caption>Hasta 30 lecturas de este navegador · Bs/USDT</caption>
+                <thead><tr><th scope="col">Consulta</th><th scope="col">Compra</th><th scope="col">Venta</th></tr></thead>
+                <tbody id="directHistoryRows"></tbody>
+              </table>
+            </div>
+          </div>
+        </details>
+
       </section>
 
-      <section id="calculadora" class="section panel-liquid converter-card">
-        <div class="card-header">
-          <div>
-            <h2>Convertidor</h2>
-            <p id="conversionDirection">Dirección: USDT → VES</p>
-          </div>
-        </div>
+      <section id="calculadora" class="panel converter-panel" aria-labelledby="converterTitle">
+        <h2 id="converterTitle">Convertidor</h2>
 
-        <div class="converter-layout">
-          <div class="field-label">TIENES</div>
-
-          <div class="converter-input-shell">
-            <div class="calc-input-row">
-              <span id="amountPrefix" class="calc-prefix">$</span>
-              <input id="amountInput" class="calc-input mono" type="text" inputmode="decimal" placeholder="0,00" />
-            </div>
-            <span id="amountUnit" class="unit-pill">USDT</span>
+        <div class="calculator">
+          <p id="tradeLabel" class="calc-label">¿Qué quieres hacer?</p>
+          <div class="trade-switch" role="group" aria-labelledby="tradeLabel">
+            <button id="calcSell" type="button" aria-pressed="false">Vender USDT</button>
+            <button id="calcBuy" type="button" aria-pressed="true">Comprar USDT</button>
           </div>
 
-          <div id="presetButtons" class="presets" aria-label="Montos rápidos"></div>
-
-          <div class="swap-row">
-            <button id="swapBtn" class="swap-btn" type="button" aria-label="Cambiar dirección">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M8 7h8m0 0-2.5-2.5M16 7l-2.5 2.5M16 17H8m0 0 2.5-2.5M8 17l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"></path>
-              </svg>
+          <p id="amountModeLabel" class="calc-label">¿Qué monto quieres fijar?</p>
+          <div class="calc-modes" role="group" aria-labelledby="amountModeLabel">
+            <button id="calcHave" type="button" aria-pressed="true">
+              Entrego <span id="calcHaveUnit">Bolívares</span>
+            </button>
+            <button id="calcReceive" type="button" aria-pressed="false">
+              Quiero recibir <span id="calcReceiveUnit">USDT</span>
             </button>
           </div>
 
-          <div class="field-label">RECIBES</div>
+          <label id="calcAmountLabel" class="calc-amount-label" for="amountInput">Bolívares que quieres gastar</label>
+          <div class="amount-field">
+            <input id="amountInput" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="0,00" />
+            <span id="amountUnit" class="amount-unit" aria-hidden="true">Bs</span>
+          </div>
 
-          <div class="calc-results">
-            <article class="calc-result bcv-result">
-              <div class="calc-result-head">
-                <div>
-                  <p class="result-title">BCV</p>
-                  <span class="result-meta">Tasa oficial</span>
-                </div>
+          <div id="presetButtons" class="presets" role="group" aria-label="Montos rápidos"></div>
+
+          <details class="glass-details calc-fees">
+            <summary>
+              <span class="disclosure-icon"><svg class="icon" aria-hidden="true"><use href="#icon-chevron" /></svg></span>
+              Cargo P2P <span class="optional">(opcional)</span>
+            </summary>
+            <div class="details-content">
+              <label for="p2pFeeAmount">Monto del cargo</label>
+              <div class="fee-fields">
+                <input id="p2pFeeAmount" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-describedby="p2pFeeHelp" />
+                <select id="p2pFeeUnit" aria-label="Moneda del cargo">
+                  <option value="VES">Bs</option>
+                  <option value="USDT">USDT</option>
+                </select>
               </div>
-              <p id="bcvResult" class="result-value mono">--</p>
+              <p id="p2pFeeHelp" class="small-text"></p>
+            </div>
+          </details>
+        </div>
+
+        <div class="results" role="group" aria-labelledby="calcResultLabel">
+          <h3 id="calcResultLabel" class="results-label">Resultado estimado</h3>
+          <p id="calcComparison" class="result-comparison hidden"></p>
+
+          <div class="result-list">
+            <article class="result-card result-direct">
+              <h4 class="result-name">Binance Directo <span>Balance VES</span></h4>
+              <dl class="result-amounts">
+                <dt id="directFixedLabel">Entregas</dt><dd id="directFixed">—</dd>
+                <dt id="directCalculatedLabel" class="result-calculated">Recibes</dt><dd id="directResult" class="result-calculated">—</dd>
+              </dl>
+              <p class="result-terms"><span id="directResultRate"></span> <span id="directFeeDetail"></span></p>
             </article>
 
-            <article class="calc-result binance-result">
-              <div class="calc-result-head">
-                <div>
-                  <p class="result-title">BINANCE <span class="inline-badge">MEJOR</span></p>
-                  <span class="result-meta">Tasa de mercado</span>
-                </div>
-              </div>
-              <p id="binanceResult" class="result-value mono">--</p>
+            <article class="result-card result-binance">
+              <h4 class="result-name">Binance P2P</h4>
+              <dl class="result-amounts">
+                <dt id="binanceFixedLabel">Entregas</dt><dd id="binanceFixed">—</dd>
+                <dt id="binanceCalculatedLabel" class="result-calculated">Recibes</dt><dd id="binanceResult" class="result-calculated">—</dd>
+              </dl>
+              <p class="result-terms"><span id="binanceResultRate"></span> <span id="p2pFeeDetail"></span></p>
+            </article>
+
+            <article class="result-card result-bcv">
+              <h4 class="result-name">BCV oficial <span>Referencia por USD</span></h4>
+              <dl class="result-amounts">
+                <dt id="bcvFixedLabel">Entregas</dt><dd id="bcvFixed">—</dd>
+                <dt id="bcvCalculatedLabel" class="result-calculated">Recibes</dt><dd id="bcvResult" class="result-calculated">—</dd>
+              </dl>
+              <p class="result-terms"><span id="bcvResultRate"></span></p>
             </article>
           </div>
-
-          <div class="diff-summary">
-            <p class="diff-line">
-              Diferencia:
-              <strong id="calcDiffAmount" class="mono">--</strong>
-              <span id="calcDiffPct" class="mono">--</span>
-            </p>
-            <div class="diff-meter">
-              <div id="calcDiffFill" class="diff-fill"></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="spread" class="section panel-liquid spread-section">
-        <div class="card-header card-header-spread">
-          <h2>Brecha del Mercado</h2>
-          <span id="spreadLevel" class="spread-level">--</span>
         </div>
 
-        <div class="spread-highlight">
-          <strong id="spreadAmount" class="spread-amount mono">-- Bs</strong>
-          <span id="spreadPct" class="spread-pct mono">--% de diferencia</span>
-        </div>
-
-        <div class="spread-scale-wrap">
-          <div class="spread-scale-line" aria-hidden="true">
-            <span class="spread-anchor spread-anchor-bcv"></span>
-            <span id="spreadMarker" class="spread-marker"></span>
-          </div>
-        </div>
-
-        <div class="spread-comparison">
-          <article class="spread-mini bcv-mini">
-            <p>BCV</p>
-            <strong id="spreadBcvRate" class="mono">--</strong>
-          </article>
-
-          <div class="spread-arrow" aria-hidden="true">
-            <svg viewBox="0 0 24 24">
-              <path d="M5 12h14m0 0-4-4m4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
-            </svg>
-          </div>
-
-          <article class="spread-mini binance-mini">
-            <p>BINANCE</p>
-            <strong id="spreadBinanceRate" class="mono">--</strong>
-          </article>
-        </div>
-      </section>
-
-      <section id="historial" class="section panel-liquid history-section">
-        <div class="card-header history-header">
-          <div>
-            <h2>Histórico de Mercado</h2>
-            <p id="recordCounter" class="mono">Registros disponibles: 0</p>
-          </div>
-
-          <div class="period-selector" role="tablist" aria-label="Selector de período">
-            <button class="period-btn" data-period="1H" type="button">1H</button>
-            <button class="period-btn" data-period="6H" type="button">6H</button>
-            <button class="period-btn" data-period="12H" type="button">12H</button>
-            <button class="period-btn active" data-period="24H" type="button">24 HORAS</button>
-            <button class="period-btn" data-period="7D" type="button">7 DÍAS</button>
-          </div>
-        </div>
-
-        <div class="chart-card">
-          <canvas id="marketChart" aria-label="Gráfico de línea BCV vs Binance"></canvas>
-        </div>
-
-        <div class="chart-card chart-card-small">
-          <canvas id="spreadChart" aria-label="Gráfico de área de spread porcentual"></canvas>
-        </div>
-      </section>
-
-      <section id="predicciones" class="predictions-section">
-        <div class="predictions-panel panel-liquid">
-          <div class="predictions-header">
-            <div class="predictions-copy">
-              <h2>Escenarios estimados</h2>
-              <p id="predictionTimestamp" class="mono">Actualizado: --</p>
-            </div>
-
-            <button id="refreshPredictBtn" class="icon-btn icon-btn-soft" type="button" aria-label="Actualizar escenarios estimados">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M20 5v6h-6l2.2-2.2a6 6 0 1 0 1.6 5.7h2.1A8 8 0 1 1 18 7.3L20 5z"></path>
-              </svg>
-            </button>
-          </div>
-
-          <div id="forecastMiniGrid" class="forecast-mini-grid" aria-label="Horizontes de escenarios estimados"></div>
-        </div>
-
-        <p class="section-kicker section-kicker-tight">INDICADORES TÉCNICOS</p>
-
-        <div class="tech-grid">
-          <article class="tech-card tech-card-bcv" data-asset="bcv">
-            <div class="tech-head">
-              <div class="tech-asset">
-                <div class="tech-icon tech-icon-bcv" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><path d="M3 12.6h4l2.2-6.1 4.1 12.8 2.4-6.6H21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-                </div>
-                <div>
-                  <h3>BCV</h3>
-                  <p>Referencia oficial</p>
-                </div>
-              </div>
-              <span id="bcvTrendBadge" class="trend-badge neutral">ESTABLE</span>
-            </div>
-
-            <div class="metric-row">
-              <span>MOMENTUM</span>
-              <strong id="bcvMomentumValue" class="mono">0</strong>
-            </div>
-            <div class="momentum-track">
-              <span class="momentum-center"></span>
-              <span id="bcvMomentumDot" class="momentum-dot"></span>
-            </div>
-
-            <div class="metric-row">
-              <span>FUERZA</span>
-              <strong id="bcvStrengthValue" class="mono">0%</strong>
-            </div>
-            <div class="strength-track"><span id="bcvStrengthFill" class="strength-fill bcv-fill"></span></div>
-
-            <div class="metric-row metric-row-soft">
-              <span>VOLATILIDAD</span>
-              <strong id="bcvVolatility" class="mono">--%</strong>
-            </div>
-
-            <div class="level-grid">
-              <div class="level-box support-box">
-                <p>SOPORTE</p>
-                <strong id="bcvSupport" class="mono">--</strong>
-              </div>
-              <div class="level-box resistance-box">
-                <p>RESISTENCIA</p>
-                <strong id="bcvResistance" class="mono">--</strong>
-              </div>
-            </div>
-          </article>
-
-          <article class="tech-card tech-card-binance" data-asset="binance">
-            <div class="tech-head">
-              <div class="tech-asset">
-                <div class="tech-icon tech-icon-binance" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><path d="M12 4.5 7 9.5 12 14.5 17 9.5 12 4.5zm-3.5 5L5 13l3.5 3.5L12 13l-3.5-3.5zm7 0L12 13l3.5 3.5L19 13l-3.5-3.5z" fill="currentColor"></path></svg>
-                </div>
-                <div>
-                  <h3>BINANCE</h3>
-                  <p>Mercado USDT/VES</p>
-                </div>
-              </div>
-              <span id="binanceTrendBadge" class="trend-badge neutral">ESTABLE</span>
-            </div>
-
-            <div class="metric-row">
-              <span>MOMENTUM</span>
-              <strong id="binanceMomentumValue" class="mono">0</strong>
-            </div>
-            <div class="momentum-track">
-              <span class="momentum-center"></span>
-              <span id="binanceMomentumDot" class="momentum-dot"></span>
-            </div>
-
-            <div class="metric-row">
-              <span>FUERZA</span>
-              <strong id="binanceStrengthValue" class="mono">0%</strong>
-            </div>
-            <div class="strength-track"><span id="binanceStrengthFill" class="strength-fill binance-fill"></span></div>
-
-            <div class="metric-row metric-row-soft">
-              <span>VOLATILIDAD</span>
-              <strong id="binanceVolatility" class="mono">--%</strong>
-            </div>
-
-            <div class="level-grid">
-              <div class="level-box support-box">
-                <p>SOPORTE</p>
-                <strong id="binanceSupport" class="mono">--</strong>
-              </div>
-              <div class="level-box resistance-box">
-                <p>RESISTENCIA</p>
-                <strong id="binanceResistance" class="mono">--</strong>
-              </div>
-            </div>
-          </article>
-        </div>
-
-        <article class="ai-card panel-liquid">
-          <div class="ai-head">
-            <div class="ai-title">
-              <div class="brain-wrap" aria-hidden="true">
-                <svg viewBox="0 0 24 24">
-                  <path d="M9 4a4 4 0 0 0-4 4v1a3 3 0 0 0 0 6v1a4 4 0 0 0 4 4h6a4 4 0 0 0 4-4v-1a3 3 0 0 0 0-6V8a4 4 0 0 0-4-4zm0 4h6m-6 4h6m-3-8v16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path>
-                </svg>
-              </div>
-              <div>
-                <h3>Resumen automático del mercado</h3>
-                <p>Lectura informativa basada en historial</p>
-              </div>
-            </div>
-            <span id="reliabilityBadge" class="reliability-badge">Confiabilidad: --</span>
-          </div>
-
-          <ul id="aiSummaryList" class="ai-summary">
-            <li>Cargando análisis...</li>
-          </ul>
-
-          <div class="ai-stats">
-            <div>
-              <span>Registros analizados</span>
-              <strong id="aiRecords" class="mono">0</strong>
-            </div>
-            <div>
-              <span>Cobertura de datos</span>
-              <strong id="aiCoverage" class="mono">0%</strong>
-            </div>
-          </div>
-
-          <p class="ai-disclaimer">Aviso legal: este panel describe escenarios e indicadores informativos a partir del histórico disponible. No constituye pronóstico exacto, asesoría financiera ni recomendación de compra o venta.</p>
-        </article>
+        <details class="quiet-details">
+          <summary>Diferencias frente al BCV <svg class="icon" aria-hidden="true"><use href="#icon-chevron" /></svg></summary>
+          <dl class="difference-list">
+            <div><dt>P2P vs. BCV</dt><dd><span id="calcDiffAmount">—</span> <span id="calcDiffPct" class="small-text"></span></dd></div>
+            <div><dt>Directo vs. BCV</dt><dd id="directDiffBcv">—</dd></div>
+          </dl>
+        </details>
       </section>
     </main>
-
-    <footer class="footer">
-      <p>Metodología</p>
-      <p>© 2026 Pulso Cambiario — Todos los derechos reservados</p>
-    </footer>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
   </script>
   <script defer src="/_vercel/insights/script.js"></script>
-  <script src="app.js?v=20260315-1" defer></script></body>
+  <script src="app.js?v=20261209-7" defer></script>
+</body>
 </html>
-
-
-
-
-
-

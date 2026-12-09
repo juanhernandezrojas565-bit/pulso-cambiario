@@ -2,17 +2,22 @@
 import argparse
 import datetime
 import json
+import math
 import os
 import re
 import socket
 import statistics
 import time
+from concurrent.futures import ThreadPoolExecutor
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from typing import Optional
 from urllib.error import URLError
+from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 
 BINANCE_ENDPOINT = "https://p2p.binance.com/bapi/c2c/v2/friendly/c2c/adv/search"
+BINANCE_BALANCE_ENDPOINT = "https://www.binance.com/bapi/fiat/v1/public/fiatpayment/agent/get-buy-and-sell-payment-methods"
 BCV_ENDPOINT = "https://ve.dolarapi.com/v1/dolares/oficial"
 BCV_WEB_URL = "https://www.bcv.org.ve/"
 
@@ -164,7 +169,7 @@ def fetch_bcv_official_rate() -> dict:
   }
 
 
-def fetch_binance_ves_price() -> dict:
+def fetch_binance_ves_price(trade_type: str = "BUY") -> dict:
   payload = {
     "asset": "USDT",
     "fiat": "VES",
@@ -173,7 +178,7 @@ def fetch_binance_ves_price() -> dict:
     "payTypes": [],
     "publisherType": "merchant",
     "rows": 20,
-    "tradeType": "BUY",
+    "tradeType": trade_type,
   }
   raw = _post_json(BINANCE_ENDPOINT, payload)
   data = raw.get("data") or []
@@ -203,8 +208,43 @@ def fetch_binance_ves_price() -> dict:
     "timestamp": int(time.time() * 1000),
     "samples": len(prices),
     "source": "Binance P2P API",
-    "tradeType": "BUY",
+    "tradeType": trade_type,
   }
+
+
+def _fetch_balance_rate(side: str) -> Optional[float]:
+  query = urlencode({
+    "businessType": side,
+    "fiatCurrency": "VES",
+    "cryptoCurrency": "USDT",
+    "country": "VE",
+  })
+  try:
+    payload = _get_json(f"{BINANCE_BALANCE_ENDPOINT}?{query}", timeout=12.0)
+  except (OSError, ValueError):
+    return None
+  if not isinstance(payload, dict) or payload.get("success") is not True or payload.get("code") != "000000":
+    return None
+
+  data = payload.get("data")
+  methods = data.get("paymentMethods") if isinstance(data, dict) else None
+  if not isinstance(methods, list):
+    return None
+
+  for method in methods:
+    if isinstance(method, dict) and method.get("code") == f"{side}_WALLET_VES" and method.get("suspended") is False:
+      quotation = method.get("quotation")
+      value = None if isinstance(quotation, bool) else _safe_float(quotation)
+      return value if value is not None and math.isfinite(value) and value > 0 else None
+  return None
+
+
+def fetch_binance_direct_rates() -> dict:
+  with ThreadPoolExecutor(max_workers=2) as pool:
+    buy, sell = pool.map(_fetch_balance_rate, ("BUY", "SELL"))
+  if buy is None and sell is None:
+    raise ValueError("Binance Directo no devolvió cotizaciones de Balance VES")
+  return {"buy": buy, "sell": sell, "timestamp": int(time.time() * 1000)}
 
 
 def _guess_lan_ip() -> str:
@@ -232,6 +272,7 @@ class LocalHandler(SimpleHTTPRequestHandler):
     self.wfile.write(body)
 
   def do_GET(self):
+    url = urlsplit(self.path)
     if self.path.startswith("/api/bcv-rate"):
       try:
         result = fetch_bcv_official_rate()
@@ -242,9 +283,20 @@ class LocalHandler(SimpleHTTPRequestHandler):
         self._write_json(500, {"error": "Error interno consultando BCV"})
       return
 
-    if self.path.startswith("/api/binance-p2p"):
+    if url.path == "/api/binance-direct":
       try:
-        result = fetch_binance_ves_price()
+        self._write_json(200, fetch_binance_direct_rates())
+      except ValueError as exc:
+        self._write_json(502, {"error": str(exc)})
+      return
+
+    if url.path == "/api/binance-p2p":
+      trade_types = parse_qs(url.query, keep_blank_values=True).get("tradeType", ["BUY"])
+      if len(trade_types) != 1 or trade_types[0] not in ("BUY", "SELL"):
+        self._write_json(400, {"error": "La operación debe ser BUY o SELL"})
+        return
+      try:
+        result = fetch_binance_ves_price(trade_types[0])
         self._write_json(200, result)
       except (URLError, TimeoutError, ValueError) as exc:
         self._write_json(502, {"error": str(exc)})

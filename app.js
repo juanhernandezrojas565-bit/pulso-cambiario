@@ -2,19 +2,21 @@
 const UPDATE_INTERVAL_MS = 5000;
 const MAX_HISTORY_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const HISTORY_KEY = "pulso_cambiario_history_v1";
-const THEME_KEY = "pulso_cambiario_theme";
-
-const PERIOD_TO_MS = {
-  "1H": 1 * 60 * 60 * 1000,
-  "6H": 6 * 60 * 60 * 1000,
-  "12H": 12 * 60 * 60 * 1000,
-  "24H": 24 * 60 * 60 * 1000,
-  "7D": 7 * 24 * 60 * 60 * 1000,
-};
+const SPARKLINE_WINDOW_MS = 24 * 60 * 60 * 1000;
+const DIRECT_REFRESH_INTERVAL_MS = 60_000;
+const DIRECT_HISTORY_KEY = "pulso_cambiario_direct_history_v1";
+const DIRECT_HISTORY_LIMIT = 30;
+const DEPOSIT_FACTOR = 0.985;
+const WITHDRAWAL_FACTOR = 0.997;
 
 const numberFormatter = new Intl.NumberFormat("es-VE", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
+});
+
+const cryptoAmountFormatter = new Intl.NumberFormat("es-VE", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 8,
 });
 
 const integerFormatter = new Intl.NumberFormat("es-VE", {
@@ -26,19 +28,15 @@ const timeFormatter = new Intl.DateTimeFormat("es-VE", {
   timeStyle: "medium",
 });
 
-const shortTimeFormatter = new Intl.DateTimeFormat("es-VE", {
-  hour: "2-digit",
-  minute: "2-digit",
-});
-
 const compactTimeFormatter = new Intl.DateTimeFormat("es-VE", {
-  weekday: "short",
-  hour: "2-digit",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "numeric",
   minute: "2-digit",
 });
 
 const state = {
-  theme: "dark",
   rates: {
     bcv: { value: null, timestamp: null, sourceTimestamp: null, sourceLabel: null, changeAbs: null, changePct: null },
     binance: { value: null, timestamp: null, sourceTimestamp: null, sourceLabel: null, changeAbs: null, changePct: null },
@@ -51,20 +49,14 @@ const state = {
     errors: { bcv: "", binance: "" },
   },
   history: [],
+  direct: { reading: null, history: [], p2pSell: null, loading: false },
   isLoading: false,
-  converter: { from: "USDT", amountText: "100" },
-  selectedPeriod: "24H",
-  forecast: { selectedHorizon: "1H", scenarios: [] },
-  charts: { main: null, spread: null },
-  chartPayload: { points: [] },
-  deferredModulesQueued: false,
-  deferredModulesToken: 0,
+  converter: { from: "VES", mode: "have", drafts: { VES: "100.000", USDT: "100" } },
 };
 
 const ui = {
   refreshBtn: document.getElementById("refreshBtn"),
   refreshIcon: document.getElementById("refreshIcon"),
-  themeToggle: document.getElementById("themeToggle"),
   statusMessage: document.getElementById("statusMessage"),
   lastGlobalUpdate: document.getElementById("lastGlobalUpdate"),
 
@@ -75,63 +67,66 @@ const ui = {
   bcvSparkFill: document.getElementById("bcvSparkFill"),
 
   binanceRate: document.getElementById("binanceRate"),
+  binanceSellRate: document.getElementById("binanceSellRate"),
   binanceChange: document.getElementById("binanceChange"),
   binanceUpdated: document.getElementById("binanceUpdated"),
   binanceSparkLine: document.getElementById("binanceSparkLine"),
   binanceSparkFill: document.getElementById("binanceSparkFill"),
 
-  conversionDirection: document.getElementById("conversionDirection"),
+  calcBuy: document.getElementById("calcBuy"),
+  calcSell: document.getElementById("calcSell"),
+  calcHave: document.getElementById("calcHave"),
+  calcReceive: document.getElementById("calcReceive"),
+  calcHaveUnit: document.getElementById("calcHaveUnit"),
+  calcReceiveUnit: document.getElementById("calcReceiveUnit"),
+  calcAmountLabel: document.getElementById("calcAmountLabel"),
+  calcComparison: document.getElementById("calcComparison"),
   amountInput: document.getElementById("amountInput"),
-  amountPrefix: document.getElementById("amountPrefix"),
   amountUnit: document.getElementById("amountUnit"),
-  swapBtn: document.getElementById("swapBtn"),
   presetButtons: document.getElementById("presetButtons"),
-  bcvResult: document.getElementById("bcvResult"),
-  binanceResult: document.getElementById("binanceResult"),
+  converterResults: {
+    bcv: getConverterResultElements("bcv"),
+    binance: getConverterResultElements("binance"),
+    direct: getConverterResultElements("direct"),
+  },
+  p2pFeeAmount: document.getElementById("p2pFeeAmount"),
+  p2pFeeUnit: document.getElementById("p2pFeeUnit"),
+  p2pFeeHelp: document.getElementById("p2pFeeHelp"),
+  p2pFeeDetail: document.getElementById("p2pFeeDetail"),
+  directFeeDetail: document.getElementById("directFeeDetail"),
+  directDiffBcv: document.getElementById("directDiffBcv"),
   calcDiffAmount: document.getElementById("calcDiffAmount"),
   calcDiffPct: document.getElementById("calcDiffPct"),
-  calcDiffFill: document.getElementById("calcDiffFill"),
 
-  spreadBcvRate: document.getElementById("spreadBcvRate"),
-  spreadBinanceRate: document.getElementById("spreadBinanceRate"),
   spreadAmount: document.getElementById("spreadAmount"),
   spreadPct: document.getElementById("spreadPct"),
-  spreadLevel: document.getElementById("spreadLevel"),
-  spreadMarker: document.getElementById("spreadMarker"),
 
-  periodButtons: Array.from(document.querySelectorAll(".period-btn")),
-  marketChart: document.getElementById("marketChart"),
-  spreadChart: document.getElementById("spreadChart"),
-  recordCounter: document.getElementById("recordCounter"),
-
-  refreshPredictBtn: document.getElementById("refreshPredictBtn"),
-  predictionTimestamp: document.getElementById("predictionTimestamp"),
-  forecastMiniGrid: document.getElementById("forecastMiniGrid"),
-
-  bcvTrendBadge: document.getElementById("bcvTrendBadge"),
-  bcvMomentumValue: document.getElementById("bcvMomentumValue"),
-  bcvMomentumDot: document.getElementById("bcvMomentumDot"),
-  bcvStrengthValue: document.getElementById("bcvStrengthValue"),
-  bcvStrengthFill: document.getElementById("bcvStrengthFill"),
-  bcvVolatility: document.getElementById("bcvVolatility"),
-  bcvSupport: document.getElementById("bcvSupport"),
-  bcvResistance: document.getElementById("bcvResistance"),
-
-  binanceTrendBadge: document.getElementById("binanceTrendBadge"),
-  binanceMomentumValue: document.getElementById("binanceMomentumValue"),
-  binanceMomentumDot: document.getElementById("binanceMomentumDot"),
-  binanceStrengthValue: document.getElementById("binanceStrengthValue"),
-  binanceStrengthFill: document.getElementById("binanceStrengthFill"),
-  binanceVolatility: document.getElementById("binanceVolatility"),
-  binanceSupport: document.getElementById("binanceSupport"),
-  binanceResistance: document.getElementById("binanceResistance"),
-
-  reliabilityBadge: document.getElementById("reliabilityBadge"),
-  aiSummaryList: document.getElementById("aiSummaryList"),
-  aiRecords: document.getElementById("aiRecords"),
-  aiCoverage: document.getElementById("aiCoverage"),
-  navLinks: Array.from(document.querySelectorAll(".sidebar-link[href^='#']")),
+  directUpdated: document.getElementById("directUpdated"),
+  directStatus: document.getElementById("directStatus"),
+  directHistoryEmpty: document.getElementById("directHistoryEmpty"),
+  directHistoryTable: document.getElementById("directHistoryTable"),
+  directHistoryRows: document.getElementById("directHistoryRows"),
+  directQuotes: { buy: getDirectQuoteElements("buy"), sell: getDirectQuoteElements("sell") },
 };
+
+function getDirectQuoteElements(side) {
+  return {
+    rate: document.getElementById(`direct-${side}-rate`),
+    effective: document.getElementById(`direct-${side}-effective`),
+    change: document.getElementById(`direct-${side}-change`),
+    comparison: document.getElementById(`direct-${side}-comparison`),
+  };
+}
+
+function getConverterResultElements(source) {
+  return {
+    fixedLabel: document.getElementById(`${source}FixedLabel`),
+    fixed: document.getElementById(`${source}Fixed`),
+    calculatedLabel: document.getElementById(`${source}CalculatedLabel`),
+    calculated: document.getElementById(`${source}Result`),
+    rate: document.getElementById(`${source}ResultRate`),
+  };
+}
 
 function parseLocaleNumber(value) {
   if (typeof value !== "string") return Number.NaN;
@@ -179,33 +174,12 @@ function parseLocaleNumber(value) {
   return Number.parseFloat(clean);
 }
 
-function formatRate(value, quote = "USD") {
-  if (!Number.isFinite(value)) return `-- Bs/${quote}`;
-  return `${numberFormatter.format(value)} Bs/${quote}`;
+function formatRateValue(value) {
+  return isPositiveRate(value) ? numberFormatter.format(value) : "—";
 }
 
-function formatBs(value) {
-  if (!Number.isFinite(value)) return "-- Bs";
-  return `${numberFormatter.format(value)} Bs`;
-}
-
-function formatUsd(value) {
-  if (!Number.isFinite(value)) return "-- USDT";
-  return `${numberFormatter.format(value)} USDT`;
-}
-
-function getConverterAmount() {
-  const fromState = parseLocaleNumber(state.converter.amountText);
-  if (Number.isFinite(fromState)) return fromState;
-  return parseLocaleNumber(ui.amountInput?.value || "");
-}
-
-function clamp(num, min, max) {
-  return Math.max(min, Math.min(max, num));
-}
-
-function getCssVar(name) {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+function formatAmount(value, unit) {
+  return Number.isFinite(value) ? `${numberFormatter.format(value)} ${unit}` : "—";
 }
 
 function writeLocalStorage(key, value) {
@@ -214,23 +188,6 @@ function writeLocalStorage(key, value) {
   } catch {
     // La sesión puede seguir funcionando con los datos en memoria.
   }
-}
-
-function setTheme(theme) {
-  state.theme = theme;
-  document.documentElement.setAttribute("data-theme", theme);
-  writeLocalStorage(THEME_KEY, theme);
-  updateChartsTheme();
-}
-
-function initTheme() {
-  let stored;
-  try {
-    stored = localStorage.getItem(THEME_KEY);
-  } catch {
-    // El navegador puede bloquear el acceso al almacenamiento.
-  }
-  setTheme(stored === "dark" ? "dark" : "light");
 }
 
 function setLoading(loading) {
@@ -287,7 +244,7 @@ function getSourceCycleLabel(key) {
 
 function buildManualRefreshStatus() {
   if (!state.refreshCycle.manual || !state.refreshCycle.active) return "";
-  return `Refresh manual en curso: BCV ${getSourceCycleLabel("bcv")} | Binance ${getSourceCycleLabel("binance")}`;
+  return `Actualizando · BCV ${getSourceCycleLabel("bcv")} · P2P ${getSourceCycleLabel("binance")}`;
 }
 
 function updateStatusFeedback() {
@@ -301,7 +258,7 @@ function updateStatusFeedback() {
     const errors = [];
     if (state.refreshCycle.errors.bcv) errors.push(state.refreshCycle.errors.bcv);
     if (state.refreshCycle.errors.binance) errors.push(state.refreshCycle.errors.binance);
-    showStatus(`Actualizacion parcial: ${errors.join(" | ")}`, "warning");
+    showStatus(`Actualización parcial · ${errors.join(" · ")}`, "warning");
     return;
   }
 
@@ -314,8 +271,6 @@ function syncRefreshVisualState() {
 }
 
 function startRefreshCycle(manual) {
-  state.deferredModulesToken += 1;
-  state.deferredModulesQueued = false;
   beginRefreshCycle(manual);
   setLoading(true);
   syncRefreshVisualState();
@@ -326,6 +281,9 @@ function applyRefreshSourceSuccess(cycleResults, key, result) {
   markRefreshSource(key, "success");
   applyRateValue(key, result);
   syncRefreshVisualState();
+  renderCalculator();
+  updateLastGlobalTimestamp(getLatestRateTimestamp());
+  if (key === "binance") renderDirectComparison("buy");
 }
 
 function applyRefreshSourceError(key, error, fallbackMessage) {
@@ -337,15 +295,14 @@ function closeRefreshCycle(cycleResults) {
   const hasClosedCycle = Boolean(cycleResults.bcv && cycleResults.binance);
   if (hasClosedCycle && Number.isFinite(state.rates.bcv.value) && Number.isFinite(state.rates.binance.value)) {
     pushHistoryPoint({ t: Date.now(), bcv: state.rates.bcv.value, binance: state.rates.binance.value });
-    bootstrapHistoryFromCurrent();
     renderPrimaryModules();
-    scheduleDeferredModules();
   }
 
   state.refreshCycle.active = false;
   state.refreshCycle.manual = false;
   state.refreshCycle.partial = !hasClosedCycle;
   if (!state.refreshCycle.partial) resetRefreshCycleState();
+  updateLastGlobalTimestamp(getLatestRateTimestamp());
   syncRefreshVisualState();
   setLoading(false);
 }
@@ -359,12 +316,12 @@ function buildRateTimestampText(key) {
       ? timeFormatter.format(new Date(state.rates.bcv.sourceTimestamp))
       : null;
     const bcvSourceLabel = state.rates.bcv.sourceLabel;
-    if (bcvSourceLabel) return `Fecha valor BCV: ${bcvSourceLabel} | Sync: ${bcvSync}`;
-    if (bcvPublished) return `Publicacion BCV: ${bcvPublished} | Sync: ${bcvSync}`;
-    return `Ultima actualizacion: ${bcvSync}`;
+    if (bcvSourceLabel) return `Fecha valor: ${bcvSourceLabel}`;
+    if (bcvPublished) return `Publicado el ${bcvPublished}`;
+    return `Última consulta: ${bcvSync}`;
   }
 
-  return `Ultima actualizacion: ${
+  return `Última consulta: ${
     state.rates.binance.timestamp ? timeFormatter.format(new Date(state.rates.binance.timestamp)) : "--"
   }`;
 }
@@ -374,15 +331,15 @@ function buildRateCycleText(key) {
   const showActiveProgress = state.refreshCycle.active && state.refreshCycle.manual;
 
   if (showActiveProgress) {
-    if (sourceState === "pending") return "Consultando fuente...";
-    if (sourceState === "success") return "Actualizado en este refresh.";
-    if (sourceState === "error") return "Fuente sin respuesta en este refresh.";
+    if (sourceState === "pending") return "Consultando fuente…";
+    if (sourceState === "success") return "Actualizado en esta consulta.";
+    if (sourceState === "error") return "Fuente sin respuesta.";
     return "";
   }
 
   if (!state.refreshCycle.partial) return "";
-  if (sourceState === "success") return "Actualizado en el ultimo refresh.";
-  if (sourceState === "error") return "Sin respuesta en el ultimo refresh.";
+  if (sourceState === "success") return "Actualizado en la última consulta.";
+  if (sourceState === "error") return "Sin respuesta en la última consulta.";
   return "";
 }
 
@@ -408,10 +365,12 @@ function applyRateFootState(node, key) {
 
 function updateLastGlobalTimestamp(ts = null) {
   if (!Number.isFinite(ts)) {
-    ui.lastGlobalUpdate.textContent = "--";
+    ui.lastGlobalUpdate.textContent = state.refreshCycle.partial ? "Actualización pendiente" : "Consultando tasas…";
     return;
   }
-  ui.lastGlobalUpdate.textContent = compactTimeFormatter.format(new Date(ts));
+  const timestamp = new Date(ts);
+  const label = compactTimeFormatter.format(timestamp).replace(", ", " · ");
+  ui.lastGlobalUpdate.textContent = `Actualizado ${label}`;
 }
 
 function getLatestRateTimestamp() {
@@ -420,33 +379,6 @@ function getLatestRateTimestamp() {
     Number.isFinite(state.rates.binance.timestamp) ? state.rates.binance.timestamp : 0,
   );
   return latest > 0 ? latest : null;
-}
-
-function updateSidebarActiveLink() {
-  if (!ui.navLinks.length) return;
-
-  const targets = ui.navLinks
-    .map((link) => {
-      const href = link.getAttribute("href") || "";
-      if (!href.startsWith("#")) return null;
-      const section = document.getElementById(href.slice(1));
-      if (!section) return null;
-      return { href, section };
-    })
-    .filter(Boolean)
-    .sort((a, b) => a.section.offsetTop - b.section.offsetTop);
-
-  if (!targets.length) return;
-
-  const scrollY = window.scrollY + 150;
-  let activeHref = targets[0].href;
-  targets.forEach((target) => {
-    if (target.section.offsetTop <= scrollY) activeHref = target.href;
-  });
-
-  ui.navLinks.forEach((link) => {
-    link.classList.toggle("active", link.getAttribute("href") === activeHref);
-  });
 }
 
 function readHistory() {
@@ -526,6 +458,145 @@ async function fetchBinanceRate() {
   return { value, timestamp, changeAbs: null, changePct: null };
 }
 
+function isPositiveRate(value) {
+  return Number.isFinite(value) && value > 0;
+}
+
+function parseDirectReading(payload) {
+  const timestamp = payload?.timestamp;
+  if (!Number.isSafeInteger(timestamp) || timestamp <= 0 || !Number.isFinite(new Date(timestamp).getTime())) {
+    return null;
+  }
+  const buy = isPositiveRate(payload.buy) ? payload.buy : null;
+  const sell = isPositiveRate(payload.sell) ? payload.sell : null;
+  return buy === null && sell === null ? null : { timestamp, buy, sell };
+}
+
+function latestDirectReadings(readings) {
+  const byTimestamp = new Map(readings.map((reading) => [reading.timestamp, reading]));
+  return Array.from(byTimestamp.values())
+    .sort((a, b) => a.timestamp - b.timestamp)
+    .slice(-DIRECT_HISTORY_LIMIT);
+}
+
+function readDirectHistory() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(DIRECT_HISTORY_KEY) || "[]");
+    return Array.isArray(stored) ? latestDirectReadings(stored.map(parseDirectReading).filter(Boolean)) : [];
+  } catch {
+    return [];
+  }
+}
+
+function effectiveDirectRate(side, rate) {
+  return side === "buy" ? rate / DEPOSIT_FACTOR : rate * WITHDRAWAL_FACTOR;
+}
+
+function formatSignedPercent(percent) {
+  if (Math.abs(percent) < 0.005) return "0,00 %";
+  return `${percent > 0 ? "+" : ""}${numberFormatter.format(percent)} %`;
+}
+
+function getP2pReferenceRate(side) {
+  const p2p = side === "buy" ? state.rates.binance : state.direct.p2pSell;
+  return p2p && isPositiveRate(p2p.value) && Date.now() - p2p.timestamp <= 2 * DIRECT_REFRESH_INTERVAL_MS
+    ? p2p.value
+    : null;
+}
+
+function renderDirectComparison(side) {
+  const elements = ui.directQuotes[side];
+  const p2pRate = getP2pReferenceRate(side);
+  const rate = state.direct.reading?.[side];
+  elements.comparison.textContent = p2pRate !== null && isPositiveRate(rate)
+    ? formatSignedPercent((effectiveDirectRate(side, rate) / p2pRate - 1) * 100)
+    : "—";
+}
+
+function renderDirectQuote(side, reading) {
+  const elements = ui.directQuotes[side];
+  const rate = reading?.[side];
+  elements.rate.textContent = formatRateValue(rate);
+  elements.effective.textContent = isPositiveRate(rate) ? formatRateValue(effectiveDirectRate(side, rate)) : "—";
+  elements.change.textContent = "—";
+  if (isPositiveRate(rate)) {
+    const previous = state.direct.history.findLast((entry) => entry.timestamp < reading.timestamp && entry[side] !== null);
+    elements.change.textContent = previous
+      ? formatSignedPercent((rate / previous[side] - 1) * 100)
+      : "—";
+  }
+  renderDirectComparison(side);
+}
+
+function renderDirectRates() {
+  const reading = state.direct.reading;
+  ui.directUpdated.textContent = reading
+    ? `Última consulta de Balance VES · ${timeFormatter.format(reading.timestamp)}`
+    : "";
+
+  let status = "";
+  if (!reading) status = "Binance Directo no está disponible en este momento.";
+  else if (reading.buy === null) status = "Compra directa no disponible.";
+  else if (reading.sell === null) status = "Venta directa no disponible.";
+  ui.directStatus.textContent = status;
+  ui.directStatus.classList.toggle("hidden", !status);
+  renderDirectQuote("buy", reading);
+  renderDirectQuote("sell", reading);
+  renderCalculator();
+}
+
+function directHistoryCell(side, rate) {
+  if (rate === null) return "<td>—</td>";
+  return `<td>${formatRateValue(rate)}<small>Efectiva: ${formatRateValue(effectiveDirectRate(side, rate))}</small></td>`;
+}
+
+function renderDirectHistory() {
+  const history = state.direct.history;
+  ui.directHistoryEmpty.classList.toggle("hidden", history.length > 0);
+  ui.directHistoryTable.classList.toggle("hidden", history.length === 0);
+  ui.directHistoryRows.innerHTML = [...history].reverse().map(({ timestamp, buy, sell }) =>
+    `<tr><td><time datetime="${new Date(timestamp).toISOString()}">${timeFormatter.format(timestamp)}</time></td>${directHistoryCell("buy", buy)}${directHistoryCell("sell", sell)}</tr>`,
+  ).join("");
+}
+
+async function fetchComparisonData(url) {
+  try {
+    const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(20_000) });
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+async function refreshBalanceRates() {
+  const reading = parseDirectReading(await fetchComparisonData("/api/binance-direct"));
+  state.direct.reading = reading;
+  if (reading) {
+    state.direct.history = latestDirectReadings([...readDirectHistory(), ...state.direct.history, reading]);
+    writeLocalStorage(DIRECT_HISTORY_KEY, JSON.stringify(state.direct.history));
+    renderDirectHistory();
+  }
+  renderDirectRates();
+}
+
+async function refreshP2pSellReference() {
+  const rate = await fetchComparisonData("/api/binance-p2p?tradeType=SELL");
+  state.direct.p2pSell = rate?.tradeType === "SELL" ? rate : null;
+  ui.binanceSellRate.textContent = formatRateValue(getP2pReferenceRate("sell"));
+  renderDirectComparison("sell");
+  if (state.converter.from === "USDT") renderCalculator();
+}
+
+async function updateDirectRates() {
+  if (state.direct.loading) return;
+  state.direct.loading = true;
+  try {
+    await Promise.all([refreshBalanceRates(), refreshP2pSellReference()]);
+  } finally {
+    state.direct.loading = false;
+  }
+}
+
 function computeChange(current, key) {
   const prev = getPreviousValue(key);
   if (!Number.isFinite(prev) || prev === 0) return { changeAbs: null, changePct: null };
@@ -566,10 +637,9 @@ function updateChangeNode(node, changeAbs, changePct) {
   node.classList.add(isPos ? "positive" : "negative");
 }
 
-function getHistoryForPeriod(period) {
-  const now = Date.now();
-  const windowMs = PERIOD_TO_MS[period] || PERIOD_TO_MS["24H"];
-  const filtered = state.history.filter((entry) => now - entry.t <= windowMs);
+function getSparklineHistory() {
+  const since = Date.now() - SPARKLINE_WINDOW_MS;
+  const filtered = state.history.filter((entry) => entry.t >= since);
   if (filtered.length >= 2) return filtered;
   if (state.history.length >= 2) return state.history.slice(-2);
   if (state.history.length === 1) {
@@ -579,7 +649,7 @@ function getHistoryForPeriod(period) {
   return [];
 }
 
-function downsample(data, target = 240) {
+function downsample(data, target) {
   if (data.length <= target) return data;
   const step = data.length / target;
   const sampled = [];
@@ -606,8 +676,9 @@ function buildSparkline(values, width = 240, height = 70, pad = 4) {
 }
 
 function renderRateCards() {
-  ui.bcvRate.textContent = formatRate(state.rates.bcv.value);
-  ui.binanceRate.textContent = formatRate(state.rates.binance.value, "USDT");
+  ui.bcvRate.textContent = formatRateValue(state.rates.bcv.value);
+  ui.binanceRate.textContent = formatRateValue(state.rates.binance.value);
+  ui.binanceSellRate.textContent = formatRateValue(getP2pReferenceRate("sell"));
   updateChangeNode(ui.bcvChange, state.rates.bcv.changeAbs, state.rates.bcv.changePct);
   updateChangeNode(ui.binanceChange, state.rates.binance.changeAbs, state.rates.binance.changePct);
 
@@ -615,14 +686,14 @@ function renderRateCards() {
   const binanceCycleText = buildRateCycleText("binance");
   const bcvTimestampText = buildRateTimestampText("bcv");
   const binanceTimestampText = buildRateTimestampText("binance");
-  ui.bcvUpdated.textContent = bcvCycleText ? `${bcvCycleText} | ${bcvTimestampText}` : bcvTimestampText;
+  ui.bcvUpdated.textContent = bcvCycleText ? `${bcvCycleText} ${bcvTimestampText}` : bcvTimestampText;
   ui.binanceUpdated.textContent = binanceCycleText
-    ? `${binanceCycleText} | ${binanceTimestampText}`
+    ? `${binanceCycleText} ${binanceTimestampText}`
     : binanceTimestampText;
   applyRateFootState(ui.bcvUpdated, "bcv");
   applyRateFootState(ui.binanceUpdated, "binance");
 
-  const sparkSource = downsample(getHistoryForPeriod("24H"), 50);
+  const sparkSource = downsample(getSparklineHistory(), 50);
   const bcvSpark = buildSparkline(sparkSource.map((p) => p.bcv));
   const binanceSpark = buildSparkline(sparkSource.map((p) => p.binance));
   ui.bcvSparkLine.setAttribute("points", bcvSpark.line);
@@ -638,556 +709,192 @@ function renderPrimaryModules() {
   updateLastGlobalTimestamp(getLatestRateTimestamp());
 }
 
-function ensureChartsInitialized() {
-  if (state.charts.main && state.charts.spread) return;
-  createMainChart();
-  createSpreadChart();
-}
-
-function renderDeferredModules() {
-  ensureChartsInitialized();
-  renderCharts();
-  runPredictions();
-}
-
-function scheduleDeferredModules() {
-  if (state.deferredModulesQueued) return;
-  state.deferredModulesQueued = true;
-  const token = state.deferredModulesToken;
-
-  const run = () => {
-    if (token !== state.deferredModulesToken) {
-      state.deferredModulesQueued = false;
-      return;
-    }
-    state.deferredModulesQueued = false;
-    renderDeferredModules();
-  };
-
-  if (typeof window.requestIdleCallback === "function") {
-    window.requestIdleCallback(run, { timeout: 900 });
-    return;
-  }
-
-  window.setTimeout(run, 120);
-}
-
 function renderSpread() {
   const bcv = state.rates.bcv.value;
   const binance = state.rates.binance.value;
-  ui.spreadBcvRate.textContent = formatRate(bcv);
-  ui.spreadBinanceRate.textContent = formatRate(binance, "USDT");
-
-  if (!Number.isFinite(bcv) || !Number.isFinite(binance) || bcv === 0) {
-    ui.spreadAmount.textContent = "--";
-    ui.spreadPct.textContent = "--";
-    ui.spreadLevel.textContent = "--";
-    ui.spreadLevel.className = "spread-level";
-    ui.spreadMarker.style.left = "0%";
+  if (!isPositiveRate(bcv) || !isPositiveRate(binance)) {
+    ui.spreadAmount.textContent = "";
+    ui.spreadPct.textContent = "—";
     return;
   }
 
   const spreadAbs = binance - bcv;
-  const spreadPct = (spreadAbs / bcv) * 100;
-  const absSpreadPct = Math.abs(spreadPct);
-  ui.spreadAmount.textContent = `${spreadAbs >= 0 ? "+" : ""}${numberFormatter.format(spreadAbs)} Bs`;
-  ui.spreadPct.textContent = `${spreadPct >= 0 ? "+" : ""}${numberFormatter.format(spreadPct)}%`;
+  ui.spreadAmount.textContent = `${spreadAbs > 0 ? "+" : ""}${formatAmount(spreadAbs, "Bs")}`;
+  ui.spreadPct.textContent = formatSignedPercent((spreadAbs / bcv) * 100);
+}
 
-  let level = "BAJO";
-  let levelClass = "low";
-  if (absSpreadPct >= 30) {
-    level = "MUY ALTO";
-    levelClass = "very-high";
-  } else if (absSpreadPct >= 15) {
-    level = "ALTO";
-    levelClass = "high";
-  } else if (absSpreadPct >= 5) {
-    level = "MODERADO";
-    levelClass = "moderate";
-  }
-
-  ui.spreadLevel.textContent = level;
-  ui.spreadLevel.className = `spread-level ${levelClass}`;
-  ui.spreadMarker.style.left = `${clamp((absSpreadPct / 40) * 100, 0, 100)}%`;
+function converterInputUnit() {
+  const { from, mode } = state.converter;
+  if (mode === "have") return from;
+  return from === "VES" ? "USDT" : "VES";
 }
 
 function renderPresets() {
-  const presets = state.converter.from === "USDT" ? [10, 50, 100, 500, 1000] : [1000, 5000, 10000, 50000, 100000];
-  const prefix = state.converter.from === "USDT" ? "$" : "Bs";
+  const inputInUsdt = converterInputUnit() === "USDT";
+  const presets = inputInUsdt ? [10, 50, 100, 500, 1000] : [1000, 5000, 10000, 50000, 100000];
   ui.presetButtons.innerHTML = presets
-    .map((value) => `<button class="preset-btn" type="button" data-value="${value}">${prefix} ${integerFormatter.format(value)}</button>`)
+    .map((value) => `<button class="preset-btn" type="button" data-value="${value}">${integerFormatter.format(value)}</button>`)
     .join("");
 
   Array.from(ui.presetButtons.querySelectorAll(".preset-btn")).forEach((btn) => {
     btn.addEventListener("click", () => {
       const value = Number.parseFloat(btn.dataset.value || "0");
-      state.converter.amountText = integerFormatter.format(value);
-      ui.amountInput.value = state.converter.amountText;
+      ui.amountInput.value = integerFormatter.format(value);
       renderCalculator();
     });
   });
 }
 
-function renderCalculator() {
-  const fromUsdt = state.converter.from === "USDT";
-  ui.conversionDirection.textContent = `Dirección: ${fromUsdt ? "USDT → VES" : "VES → USDT"}`;
-  ui.amountPrefix.textContent = fromUsdt ? "$" : "Bs";
-  if (ui.amountUnit) ui.amountUnit.textContent = fromUsdt ? "USDT" : "VES";
+function convertAmount(amount, rate, inputInUsdt) {
+  if (!isPositiveRate(amount) || !isPositiveRate(rate)) return null;
+  const result = inputInUsdt ? amount * rate : amount / rate;
+  return Number.isFinite(result) ? result : null;
+}
 
-  const amount = getConverterAmount();
+function readP2pFee() {
+  const text = ui.p2pFeeAmount.value.trim();
+  if (!text) return null;
+  const validAmount = /^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/;
+  return validAmount.test(text) ? Number(text.replace(",", ".")) : Number.NaN;
+}
+
+function renderP2pFee(fee, feeInUsdt, exceedsAmount, rateAvailable) {
+  const invalid = !Number.isFinite(fee ?? 0);
+  ui.p2pFeeAmount.setAttribute("aria-invalid", String(invalid));
+  ui.p2pFeeHelp.textContent = invalid
+    ? "Usa un monto fijo sin separadores de miles ni signo de porcentaje."
+    : "Cargo fijo de la orden o del banco. Escríbelo sin separar los miles.";
+
+  if (invalid) ui.p2pFeeDetail.textContent = "Revisa el cargo ingresado";
+  else if (exceedsAmount) ui.p2pFeeDetail.textContent = "El cargo consume el monto disponible";
+  else if (!rateAvailable) ui.p2pFeeDetail.textContent = "Cotización no disponible";
+  else if (fee === null) ui.p2pFeeDetail.textContent = "Sin cargo ingresado";
+  else {
+    const formattedFee = feeInUsdt ? `${cryptoAmountFormatter.format(fee)} USDT` : formatAmount(fee, "Bs");
+    ui.p2pFeeDetail.textContent = `Cargo: ${formattedFee}`;
+  }
+}
+
+function renderDirectFee(result, amount, inputInUsdt, selling, rateAvailable) {
+  if (result === null) {
+    ui.directFeeDetail.textContent = rateAvailable ? "" : "Cotización no disponible";
+    return;
+  }
+
+  const bolivares = inputInUsdt ? result : amount;
+  const fee = selling
+    ? bolivares / WITHDRAWAL_FACTOR * (1 - WITHDRAWAL_FACTOR)
+    : bolivares * (1 - DEPOSIT_FACTOR);
+  const feeLabel = selling ? "Retiro 0,3 % incluido" : "Depósito 1,5 % incluido";
+  ui.directFeeDetail.textContent = `${feeLabel} · ${formatAmount(fee, "Bs")}`;
+}
+
+function renderConverterResult(source, { amount, result, rate, inputInUsdt, target }) {
+  const bcv = source === "bcv";
+  const usdUnit = bcv ? "USD" : "USDT";
+  const elements = ui.converterResults[source];
+  const fixedUnit = inputInUsdt ? usdUnit : "Bs";
+  const fixedFormatter = fixedUnit === "USDT" ? cryptoAmountFormatter : numberFormatter;
+  elements.fixedLabel.textContent = target ? "Recibes" : "Entregas";
+  elements.fixed.textContent = isPositiveRate(amount) ? `${fixedFormatter.format(amount)} ${fixedUnit}` : "—";
+  elements.calculatedLabel.textContent = target ? "Entregas" : "Recibes";
+  elements.calculated.textContent = formatAmount(result, inputInUsdt ? "Bs" : usdUnit);
+  elements.rate.textContent = isPositiveRate(rate)
+    ? `${formatRateValue(rate)} Bs/${usdUnit}${source === "direct" ? " · Tasa efectiva" : ""}`
+    : "";
+}
+
+function renderConverterComparison(p2p, direct, target, unit) {
+  const available = p2p !== null && direct !== null;
+  ui.calcComparison.classList.toggle("hidden", !available);
+  if (!available) {
+    ui.calcComparison.textContent = "";
+    return;
+  }
+
+  const p2pDisplayed = parseLocaleNumber(numberFormatter.format(p2p));
+  const directDisplayed = parseLocaleNumber(numberFormatter.format(direct));
+  const difference = p2pDisplayed - directDisplayed;
+  if (difference === 0) {
+    ui.calcComparison.textContent = "Binance Directo y P2P dan el mismo importe estimado.";
+    return;
+  }
+
+  const p2pBetter = target ? difference < 0 : difference > 0;
+  const source = p2pBetter ? "Binance P2P" : "Binance Directo";
+  const alternative = p2pBetter ? "Directo" : "P2P";
+  const formatted = formatAmount(Math.abs(difference), unit);
+  const amountDifference = target ? `entregarías ${formatted} menos` : `recibirías ${formatted} más`;
+  ui.calcComparison.textContent = `Con ${source} ${amountDifference} que con ${alternative}.`;
+}
+
+function formatAmountDifference(value, reference, unit) {
+  if (value === null || reference === null) return "—";
+  const difference = value - reference;
+  return `${difference > 0 ? "+" : ""}${formatAmount(difference, unit)}`;
+}
+
+function renderCalculator() {
+  const selling = state.converter.from === "USDT";
+  const target = state.converter.mode === "receive";
+  const inputInUsdt = converterInputUnit() === "USDT";
+  const side = selling ? "sell" : "buy";
+  ui.calcBuy.setAttribute("aria-pressed", String(!selling));
+  ui.calcSell.setAttribute("aria-pressed", String(selling));
+  ui.calcHave.setAttribute("aria-pressed", String(!target));
+  ui.calcReceive.setAttribute("aria-pressed", String(target));
+  ui.calcHaveUnit.textContent = selling ? "USDT" : "Bolívares";
+  ui.calcReceiveUnit.textContent = selling ? "Bolívares" : "USDT";
+  const currency = inputInUsdt ? "USDT" : "Bolívares";
+  ui.calcAmountLabel.textContent = `${currency} que quieres ${target ? "recibir" : selling ? "vender" : "gastar"}`;
+  ui.amountUnit.textContent = inputInUsdt ? "USDT" : "Bs";
+
+  const amount = parseLocaleNumber(ui.amountInput.value);
   Array.from(ui.presetButtons.querySelectorAll(".preset-btn")).forEach((btn) => {
     const presetValue = Number.parseFloat(btn.dataset.value || "0");
-    btn.classList.toggle("active", Number.isFinite(amount) && amount === presetValue);
+    btn.setAttribute("aria-pressed", String(amount === presetValue));
   });
-  const bcv = state.rates.bcv.value;
-  const binance = state.rates.binance.value;
-  if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(bcv) || !Number.isFinite(binance) || bcv <= 0 || binance <= 0) {
-    ui.bcvResult.textContent = "--";
-    ui.binanceResult.textContent = "--";
-    ui.calcDiffAmount.textContent = "--";
-    ui.calcDiffPct.textContent = "--";
-    ui.calcDiffFill.style.width = "0%";
-    return;
+  const resultUnit = inputInUsdt ? "Bs" : "USDT";
+  const bcvResult = convertAmount(amount, state.rates.bcv.value, inputInUsdt);
+  const p2pRate = getP2pReferenceRate(side);
+  const p2pBase = convertAmount(amount, p2pRate, inputInUsdt);
+  const p2pFee = readP2pFee();
+  const feeInUsdt = ui.p2pFeeUnit.value === "USDT";
+  const feeInResultCurrency = p2pFee > 0 && inputInUsdt === feeInUsdt
+    ? convertAmount(p2pFee, p2pRate, inputInUsdt)
+    : p2pFee ?? 0;
+  const p2pTotal = p2pBase !== null && Number.isFinite(feeInResultCurrency)
+    ? p2pBase + (target ? feeInResultCurrency : -feeInResultCurrency)
+    : null;
+  const p2pResult = isPositiveRate(p2pTotal) ? p2pTotal : null;
+  const quote = state.direct.reading?.[side];
+  const directRate = isPositiveRate(quote) ? effectiveDirectRate(side, quote) : null;
+  const directResult = convertAmount(amount, directRate, inputInUsdt);
+  renderConverterResult("direct", { amount, result: directResult, rate: directRate, inputInUsdt, target });
+  renderConverterResult("binance", { amount, result: p2pResult, rate: p2pRate, inputInUsdt, target });
+  renderConverterResult("bcv", { amount, result: bcvResult, rate: state.rates.bcv.value, inputInUsdt, target });
+  renderP2pFee(p2pFee, feeInUsdt, !target && p2pTotal !== null && p2pTotal <= 0, p2pRate !== null);
+  renderDirectFee(directResult, amount, inputInUsdt, selling, directRate !== null);
+  renderConverterComparison(p2pResult, directResult, target, resultUnit);
+
+  ui.calcDiffAmount.textContent = formatAmountDifference(p2pResult, bcvResult, resultUnit);
+  ui.directDiffBcv.textContent = formatAmountDifference(directResult, bcvResult, resultUnit);
+  ui.calcDiffPct.textContent = bcvResult === null || p2pResult === null
+    ? ""
+    : formatSignedPercent((p2pResult / bcvResult - 1) * 100);
+}
+
+function setConverterOptions({ from = state.converter.from, mode = state.converter.mode }) {
+  const previousUnit = converterInputUnit();
+  state.converter.from = from;
+  state.converter.mode = mode;
+  const unit = converterInputUnit();
+  if (unit !== previousUnit) {
+    state.converter.drafts[previousUnit] = ui.amountInput.value;
+    ui.amountInput.value = state.converter.drafts[unit];
+    renderPresets();
   }
-
-  const bcvResult = fromUsdt ? amount * bcv : amount / bcv;
-  const binanceResult = fromUsdt ? amount * binance : amount / binance;
-  ui.bcvResult.textContent = fromUsdt ? formatBs(bcvResult) : formatUsd(bcvResult);
-  ui.binanceResult.textContent = fromUsdt ? formatBs(binanceResult) : formatUsd(binanceResult);
-
-  const diff = binanceResult - bcvResult;
-  const diffPct = bcvResult !== 0 ? (diff / bcvResult) * 100 : 0;
-  ui.calcDiffAmount.textContent = `${diff >= 0 ? "+" : ""}${numberFormatter.format(diff)} ${fromUsdt ? "Bs" : "USDT"}`;
-  ui.calcDiffPct.textContent = `${diffPct >= 0 ? "+" : ""}${numberFormatter.format(diffPct)}%`;
-  ui.calcDiffFill.style.width = `${clamp(Math.abs(diffPct) * 2.5, 0, 100)}%`;
-  ui.calcDiffFill.style.background = diff >= 0
-    ? "linear-gradient(90deg,#f59e0b,#facc15)"
-    : "linear-gradient(90deg,#ef4444,#fb7185)";
-}
-
-function formatChartLabel(timestamp, period) {
-  if (period === "7D") {
-    return new Intl.DateTimeFormat("es-VE", { day: "2-digit", month: "2-digit", hour: "2-digit" }).format(new Date(timestamp));
-  }
-  return shortTimeFormatter.format(new Date(timestamp));
-}
-function createMainChart() {
-  const ctx = ui.marketChart.getContext("2d");
-  state.charts.main = new Chart(ctx, {
-    type: "line",
-    data: {
-      labels: [],
-      datasets: [
-        {
-          label: "BCV",
-          data: [],
-          borderWidth: 2.4,
-          pointRadius: 0,
-          tension: 0.35,
-          borderColor(context) {
-            const { chart } = context;
-            const { ctx: localCtx, chartArea } = chart;
-            if (!chartArea) return getCssVar("--bcv");
-            const gradient = localCtx.createLinearGradient(chartArea.left, chartArea.top, chartArea.right, chartArea.bottom);
-            gradient.addColorStop(0, "#2563eb");
-            gradient.addColorStop(1, "#60a5fa");
-            return gradient;
-          },
-        },
-        {
-          label: "Binance P2P",
-          data: [],
-          borderWidth: 2.4,
-          pointRadius: 0,
-          tension: 0.35,
-          borderColor(context) {
-            const { chart } = context;
-            const { ctx: localCtx, chartArea } = chart;
-            if (!chartArea) return getCssVar("--binance");
-            const gradient = localCtx.createLinearGradient(chartArea.left, chartArea.bottom, chartArea.right, chartArea.top);
-            gradient.addColorStop(0, "#ca8a04");
-            gradient.addColorStop(1, "#facc15");
-            return gradient;
-          },
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      interaction: { mode: "index", intersect: false },
-      plugins: {
-        legend: {
-          display: true,
-          position: "bottom",
-          labels: {
-            color: getCssVar("--text-muted"),
-            boxWidth: 14,
-            usePointStyle: true,
-            pointStyle: "line",
-          },
-        },
-        tooltip: {
-          callbacks: {
-            title(items) {
-              const idx = items[0]?.dataIndex ?? 0;
-              const point = state.chartPayload.points[idx];
-              return point ? timeFormatter.format(new Date(point.t)) : "";
-            },
-            label(item) {
-              return `${item.dataset.label}: ${numberFormatter.format(item.parsed.y)} Bs/USD`;
-            },
-          },
-        },
-      },
-      scales: {
-        x: {
-          ticks: { color: getCssVar("--text-muted"), maxRotation: 0, autoSkip: true },
-          grid: { color: "rgba(148,163,184,0.14)" },
-        },
-        y: {
-          ticks: {
-            color: getCssVar("--text-muted"),
-            callback(value) {
-              return numberFormatter.format(value);
-            },
-          },
-          grid: { color: "rgba(148,163,184,0.14)" },
-        },
-      },
-    },
-  });
-}
-
-function createSpreadChart() {
-  const ctx = ui.spreadChart.getContext("2d");
-  state.charts.spread = new Chart(ctx, {
-    type: "line",
-    data: {
-      labels: [],
-      datasets: [
-        {
-          label: "Spread %",
-          data: [],
-          borderWidth: 2,
-          pointRadius: 0,
-          tension: 0.28,
-          fill: true,
-          borderColor: "#f59e0b",
-          backgroundColor(context) {
-            const { chart } = context;
-            const { ctx: localCtx, chartArea } = chart;
-            if (!chartArea) return "rgba(245,158,11,0.16)";
-            const gradient = localCtx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
-            gradient.addColorStop(0, "rgba(245,158,11,0.38)");
-            gradient.addColorStop(1, "rgba(245,158,11,0)");
-            return gradient;
-          },
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      interaction: { mode: "index", intersect: false },
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          callbacks: {
-            title(items) {
-              const idx = items[0]?.dataIndex ?? 0;
-              const point = state.chartPayload.points[idx];
-              return point ? timeFormatter.format(new Date(point.t)) : "";
-            },
-            label(item) {
-              return `Spread: ${numberFormatter.format(item.parsed.y)}%`;
-            },
-          },
-        },
-      },
-      scales: {
-        x: {
-          ticks: { color: getCssVar("--text-muted"), maxRotation: 0, autoSkip: true },
-          grid: { color: "rgba(148,163,184,0.12)" },
-        },
-        y: {
-          ticks: {
-            color: getCssVar("--text-muted"),
-            callback(value) {
-              return `${numberFormatter.format(value)}%`;
-            },
-          },
-          grid: { color: "rgba(148,163,184,0.12)" },
-        },
-      },
-    },
-  });
-}
-
-function updateChartsTheme() {
-  [state.charts.main, state.charts.spread].forEach((chart) => {
-    if (!chart) return;
-    if (chart.options.plugins?.legend?.labels) {
-      chart.options.plugins.legend.labels.color = getCssVar("--text-muted");
-    }
-    if (chart.options.scales?.x?.ticks) chart.options.scales.x.ticks.color = getCssVar("--text-muted");
-    if (chart.options.scales?.y?.ticks) chart.options.scales.y.ticks.color = getCssVar("--text-muted");
-    chart.update();
-  });
-}
-
-function renderCharts() {
-  if (!state.charts.main || !state.charts.spread) {
-    scheduleDeferredModules();
-    return;
-  }
-
-  const periodHistory = downsample(getHistoryForPeriod(state.selectedPeriod), 220);
-  state.chartPayload.points = periodHistory;
-  ui.recordCounter.textContent = `Registros disponibles: ${state.history.length}`;
-
-  const labels = periodHistory.map((point) => formatChartLabel(point.t, state.selectedPeriod));
-  const bcvData = periodHistory.map((point) => point.bcv);
-  const binanceData = periodHistory.map((point) => point.binance);
-  const spreadData = periodHistory.map((point) => ((point.binance - point.bcv) / point.bcv) * 100);
-
-  state.charts.main.data.labels = labels;
-  state.charts.main.data.datasets[0].data = bcvData;
-  state.charts.main.data.datasets[1].data = binanceData;
-  state.charts.main.update();
-
-  state.charts.spread.data.labels = labels;
-  state.charts.spread.data.datasets[0].data = spreadData;
-  state.charts.spread.update();
-}
-
-function computeStats(values) {
-  if (!values.length) {
-    return { min: 0, max: 0, slopePerHour: 0, momentum: 0, strength: 0, volatilityPct: 0 };
-  }
-  const mean = values.reduce((acc, item) => acc + item.value, 0) / values.length;
-  const min = Math.min(...values.map((v) => v.value));
-  const max = Math.max(...values.map((v) => v.value));
-  const variance = values.reduce((acc, item) => acc + (item.value - mean) ** 2, 0) / values.length;
-  const std = Math.sqrt(variance);
-
-  const first = values[0];
-  const last = values[values.length - 1];
-  const hoursSpan = Math.max((last.t - first.t) / 3600000, 1 / 60);
-  const pctMove = first.value !== 0 ? ((last.value - first.value) / first.value) * 100 : 0;
-  const slopePerHour = pctMove / hoursSpan;
-
-  const tail = values.slice(-Math.min(10, values.length));
-  const tailMean = tail.reduce((acc, item) => acc + item.value, 0) / tail.length;
-  const momentumRaw = tailMean !== 0 ? ((last.value - tailMean) / tailMean) * 1200 : 0;
-  const momentum = clamp(momentumRaw, -100, 100);
-
-  return {
-    min,
-    max,
-    slopePerHour,
-    momentum,
-    strength: clamp(Math.abs(slopePerHour) * 26, 0, 100),
-    volatilityPct: mean !== 0 ? (std / mean) * 100 : 0,
-  };
-}
-
-function classifyDirection(deltaPct) {
-  if (deltaPct > 0.08) return "up";
-  if (deltaPct < -0.08) return "down";
-  return "flat";
-}
-
-function directionLabel(code) {
-  if (code === "up") return "ALCISTA";
-  if (code === "down") return "BAJISTA";
-  return "ESTABLE";
-}
-
-function forecastPrice(current, stats, hours) {
-  const projectedPct = stats.slopePerHour * hours * 0.68;
-  return current * (1 + projectedPct / 100);
-}
-
-function confidenceScore(stats, sampleCount) {
-  const sampleFactor = clamp(sampleCount / 120, 0, 1);
-  const volatilityPenalty = clamp(stats.volatilityPct * 3.2, 0, 35);
-  return Math.round(clamp(50 + sampleFactor * 38 - volatilityPenalty, 18, 96));
-}
-
-function setTrendBadge(node, direction) {
-  node.className = `trend-badge ${direction === "flat" ? "neutral" : direction}`;
-  node.textContent = directionLabel(direction);
-}
-
-function renderTechnicalCard(prefix, stats, current) {
-  const direction = classifyDirection(stats.slopePerHour);
-  const trendBadge = ui[`${prefix}TrendBadge`];
-  const momentumValue = ui[`${prefix}MomentumValue`];
-  const momentumDot = ui[`${prefix}MomentumDot`];
-  const strengthValue = ui[`${prefix}StrengthValue`];
-  const strengthFill = ui[`${prefix}StrengthFill`];
-  const volatility = ui[`${prefix}Volatility`];
-  const support = ui[`${prefix}Support`];
-  const resistance = ui[`${prefix}Resistance`];
-
-  setTrendBadge(trendBadge, direction);
-  momentumValue.textContent = `${stats.momentum >= 0 ? "+" : ""}${numberFormatter.format(stats.momentum)}`;
-  momentumDot.style.left = `${clamp((stats.momentum + 100) / 2, 0, 100)}%`;
-  strengthValue.textContent = `${numberFormatter.format(stats.strength)}%`;
-  strengthFill.style.width = `${stats.strength}%`;
-  volatility.textContent = `${numberFormatter.format(stats.volatilityPct)}%`;
-
-  const supportValue = Math.min(stats.min, current);
-  const resistanceValue = Math.max(stats.max, current);
-  const quote = prefix === "binance" ? "USDT" : "USD";
-  support.textContent = formatRate(supportValue, quote);
-  resistance.textContent = formatRate(resistanceValue, quote);
-}
-
-function buildConfidenceRing(confidence) {
-  const radius = 20;
-  const circumference = 2 * Math.PI * radius;
-  const dash = (confidence / 100) * circumference;
-  return `
-    <div class="confidence-wrap">
-      <svg viewBox="0 0 50 50" aria-hidden="true">
-        <circle class="confidence-bg" cx="25" cy="25" r="${radius}"></circle>
-        <circle class="confidence-fg" cx="25" cy="25" r="${radius}" style="stroke-dasharray:${dash} ${circumference}"></circle>
-      </svg>
-      <span class="confidence-label mono">${confidence}%</span>
-    </div>
-  `;
-}
-
-function renderForecastMiniGrid(message = "") {
-  if (message) {
-    ui.forecastMiniGrid.innerHTML = `<p class="mono forecast-empty">${message}</p>`;
-    return;
-  }
-
-  ui.forecastMiniGrid.innerHTML = state.forecast.scenarios.map((scenario) => {
-    const averageDeltaPct = (scenario.bcvDeltaPct + scenario.binanceDeltaPct) / 2;
-    return `
-      <article class="forecast-mini-card">
-        <div class="forecast-mini-top">
-          <strong>${scenario.label}</strong>
-          <span class="forecast-mini-score mono">Confianza ${scenario.confidence}%</span>
-        </div>
-        <div class="forecast-mini-lines">
-          <div class="forecast-mini-line">
-            <span class="forecast-mini-label forecast-mini-label-bcv">BCV</span>
-            <span class="direction-badge ${scenario.bcvDirection}">${directionLabel(scenario.bcvDirection)}</span>
-          </div>
-          <div class="forecast-mini-line">
-            <span class="forecast-mini-label forecast-mini-label-binance">Binance</span>
-            <span class="direction-badge ${scenario.binanceDirection}">${directionLabel(scenario.binanceDirection)}</span>
-          </div>
-          <div class="forecast-mini-line forecast-mini-line-variation">
-            <span class="forecast-mini-label">Variación</span>
-            <span class="forecast-mini-delta mono">${averageDeltaPct >= 0 ? "+" : ""}${numberFormatter.format(averageDeltaPct)}%</span>
-          </div>
-        </div>
-      </article>
-    `;
-  }).join("");
-}
-
-function renderForecasts(bcvSeries, binanceSeries) {
-  const horizons = [
-    { label: "1H", hours: 1 },
-    { label: "6H", hours: 6 },
-    { label: "12H", hours: 12 },
-    { label: "24H", hours: 24 },
-  ];
-
-  const bcvCurrent = state.rates.bcv.value;
-  const binanceCurrent = state.rates.binance.value;
-  if (!Number.isFinite(bcvCurrent) || !Number.isFinite(binanceCurrent)) {
-    state.forecast.scenarios = [];
-    renderForecastMiniGrid("Sin datos suficientes para estimar escenarios.");
-    return;
-  }
-
-  const bcvStats = computeStats(bcvSeries);
-  const binanceStats = computeStats(binanceSeries);
-  state.forecast.scenarios = horizons.map((horizon) => {
-    const bcvTarget = forecastPrice(bcvCurrent, bcvStats, horizon.hours);
-    const binanceTarget = forecastPrice(binanceCurrent, binanceStats, horizon.hours);
-    const bcvDeltaPct = ((bcvTarget - bcvCurrent) / bcvCurrent) * 100;
-    const binanceDeltaPct = ((binanceTarget - binanceCurrent) / binanceCurrent) * 100;
-    const bcvDirection = classifyDirection(bcvDeltaPct);
-    const binanceDirection = classifyDirection(binanceDeltaPct);
-    const confidence = Math.round((confidenceScore(bcvStats, bcvSeries.length) + confidenceScore(binanceStats, binanceSeries.length)) / 2);
-    return {
-      label: horizon.label,
-      confidence,
-      bcvTarget,
-      binanceTarget,
-      bcvDeltaPct,
-      binanceDeltaPct,
-      bcvDirection,
-      binanceDirection,
-    };
-  });
-  renderForecastMiniGrid();
-}
-function renderAiCard(bcvStats, binanceStats) {
-  const avgConfidence = Math.round((confidenceScore(bcvStats, state.history.length) + confidenceScore(binanceStats, state.history.length)) / 2);
-  const oldest = state.history[0]?.t ?? Date.now();
-  const coveragePct = clamp(((Date.now() - oldest) / MAX_HISTORY_AGE_MS) * 100, 0, 100);
-
-  let reliabilityLabel = "ALTA";
-  let reliabilityClass = "high";
-  if (avgConfidence < 70) {
-    reliabilityLabel = "MEDIA";
-    reliabilityClass = "medium";
-  }
-  if (avgConfidence < 50) {
-    reliabilityLabel = "BAJA";
-    reliabilityClass = "low";
-  }
-
-  ui.reliabilityBadge.textContent = `Confiabilidad: ${reliabilityLabel}`;
-  ui.reliabilityBadge.className = `reliability-badge ${reliabilityClass}`;
-
-  const bcvDirection = directionLabel(classifyDirection(bcvStats.slopePerHour));
-  const binanceDirection = directionLabel(classifyDirection(binanceStats.slopePerHour));
-  const bcv = state.rates.bcv.value;
-  const binance = state.rates.binance.value;
-  const spreadPct = Number.isFinite(bcv) && Number.isFinite(binance) && bcv !== 0
-    ? ((binance - bcv) / bcv) * 100
-    : 0;
-
-  const bullets = [
-    `La tendencia técnica se mantiene ${bcvDirection} en BCV y ${binanceDirection} en Binance.`,
-    `Spread vigente de ${numberFormatter.format(spreadPct)}% entre referencia oficial y mercado P2P.`,
-    `Volatilidad estimada: BCV ${numberFormatter.format(bcvStats.volatilityPct)}% | Binance ${numberFormatter.format(binanceStats.volatilityPct)}%.`,
-    "Úsalo como lectura descriptiva del mercado; no implica una proyección exacta ni una instrucción de compra o venta.",
-  ];
-
-  ui.aiSummaryList.innerHTML = bullets.map((text) => `<li>${text}</li>`).join("");
-  ui.aiRecords.textContent = integerFormatter.format(state.history.length);
-  ui.aiCoverage.textContent = `${numberFormatter.format(coveragePct)}%`;
-}
-
-function runPredictions() {
-  const periodData = downsample(getHistoryForPeriod("24H"), 400);
-  const bcvSeries = periodData.map((point) => ({ t: point.t, value: point.bcv }));
-  const binanceSeries = periodData.map((point) => ({ t: point.t, value: point.binance }));
-  if (bcvSeries.length < 3 || binanceSeries.length < 3) {
-    state.forecast.scenarios = [];
-    renderForecastMiniGrid("Recolectando historial para estimar escenarios de forma informativa...");
-    return;
-  }
-
-  const bcvStats = computeStats(bcvSeries);
-  const binanceStats = computeStats(binanceSeries);
-  renderForecasts(bcvSeries, binanceSeries);
-  renderTechnicalCard("bcv", bcvStats, state.rates.bcv.value);
-  renderTechnicalCard("binance", binanceStats, state.rates.binance.value);
-  renderAiCard(bcvStats, binanceStats);
-  ui.predictionTimestamp.textContent = `Actualizado: ${timeFormatter.format(new Date())}`;
+  renderCalculator();
 }
 
 async function updateData({ manual = false } = {}) {
@@ -1225,91 +932,37 @@ async function updateData({ manual = false } = {}) {
     .finally(finalize);
 }
 
-function setPeriod(period) {
-  state.selectedPeriod = period;
-  ui.periodButtons.forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.period === period);
-  });
-  renderCharts();
-}
-
 function bindEvents() {
-  ui.themeToggle.addEventListener("click", () => setTheme(state.theme === "dark" ? "light" : "dark"));
   ui.refreshBtn.addEventListener("click", () => {
     void updateData({ manual: true });
+    void updateDirectRates();
   });
 
-  ui.swapBtn.addEventListener("click", () => {
-    state.converter.from = state.converter.from === "USDT" ? "VES" : "USDT";
-    renderPresets();
-    renderCalculator();
-  });
-
-  ui.amountInput.addEventListener("input", () => {
-    state.converter.amountText = ui.amountInput.value;
-    renderCalculator();
-  });
-
-  ui.periodButtons.forEach((button) => {
-    button.addEventListener("click", () => {
-      setPeriod(button.dataset.period || "24H");
-    });
-  });
-
-  ui.refreshPredictBtn.addEventListener("click", () => {
-    runPredictions();
-  });
-
-  ui.navLinks.forEach((link) => {
-    link.addEventListener("click", (event) => {
-      const href = link.getAttribute("href") || "";
-      if (!href.startsWith("#")) return;
-      const target = document.getElementById(href.slice(1));
-      if (!target) return;
-
-      event.preventDefault();
-      target.scrollIntoView({ behavior: "smooth", block: "start" });
-      if (history.replaceState) history.replaceState(null, "", href);
-      else window.location.hash = href;
-      window.setTimeout(updateSidebarActiveLink, 120);
-    });
-  });
-
-  window.addEventListener("scroll", updateSidebarActiveLink, { passive: true });
-  window.addEventListener("resize", updateSidebarActiveLink);
-  window.addEventListener("hashchange", updateSidebarActiveLink);
-}
-
-function bootstrapHistoryFromCurrent() {
-  if (state.history.length > 0) return;
-  if (!Number.isFinite(state.rates.bcv.value) || !Number.isFinite(state.rates.binance.value)) return;
-  const now = Date.now();
-  state.history.push(
-    { t: now - 5 * 60 * 1000, bcv: state.rates.bcv.value * 0.998, binance: state.rates.binance.value * 1.002 },
-    { t: now - 2 * 60 * 1000, bcv: state.rates.bcv.value * 1.001, binance: state.rates.binance.value * 0.999 },
-  );
-  writeHistory();
-}
-
-function initCharts() {
-  ensureChartsInitialized();
+  ui.calcBuy.addEventListener("click", () => setConverterOptions({ from: "VES" }));
+  ui.calcSell.addEventListener("click", () => setConverterOptions({ from: "USDT" }));
+  ui.calcHave.addEventListener("click", () => setConverterOptions({ mode: "have" }));
+  ui.calcReceive.addEventListener("click", () => setConverterOptions({ mode: "receive" }));
+  ui.p2pFeeAmount.addEventListener("input", renderCalculator);
+  ui.p2pFeeUnit.addEventListener("change", renderCalculator);
+  ui.amountInput.addEventListener("input", renderCalculator);
 }
 
 async function init() {
-  initTheme();
   bindEvents();
   state.history = readHistory();
+  ui.amountInput.value = state.converter.drafts[converterInputUnit()];
   renderPresets();
-  ui.amountInput.value = state.converter.amountText;
   renderPrimaryModules();
-  bootstrapHistoryFromCurrent();
-  updateSidebarActiveLink();
 
+  state.direct.history = readDirectHistory();
+  renderDirectHistory();
   void updateData();
+  void updateDirectRates();
 
   window.setInterval(() => {
     void updateData();
   }, UPDATE_INTERVAL_MS);
+  window.setInterval(updateDirectRates, DIRECT_REFRESH_INTERVAL_MS);
 }
 
 void init();
